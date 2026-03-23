@@ -1,0 +1,174 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{subcaption}
+
+% Geometry settings
+\geometry{margin=1in}
+
+% Colors for code highlighting
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+% MATLAB Code Style
+\lstdefinestyle{mystyle}{
+	backgroundcolor=\color{backcolour},   
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{blue},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\footnotesize,
+	breakatwhitespace=false,         
+	breaklines=true,                 
+	captionpos=b,                    
+	keepspaces=true,                 
+	numbers=left,                    
+	numbersep=5pt,                  
+	showspaces=false,                
+	showstringspaces=false,
+	showtabs=false,                  
+	tabsize=2,
+	language=Matlab
+}
+
+\lstset{style=mystyle}
+
+\title{Advanced Control: Exercise December 9th, 2025 - Infinite Horizon Tracking (Constant Reference)}
+\author{Class Notes - A.P.}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\section{Problem Formulation}
+	
+	We consider a mass-damper system on an infinite time horizon. The objective is to drive the system to a constant non-zero position while minimizing a quadratic cost function.
+	
+	\subsection{System Dynamics}
+	The system parameters are Mass $M=2$ and Damping $B=0.5$.
+	The state-space representation $\dot{x} = Fx + Gu$ is:
+	\begin{equation}
+		F = \begin{bmatrix} 0 & 1 \\ 0 & -B/M \end{bmatrix}, \quad
+		G = \begin{bmatrix} 0 \\ 1/M \end{bmatrix}, \quad
+		H = \begin{bmatrix} 1 \\ 0 \end{bmatrix}
+	\end{equation}
+	where $x_1$ is the position and $x_2$ is the velocity.
+	
+	\subsection{Optimization Objective}
+	We consider the infinite horizon cost function:
+	\begin{equation}
+		J = \int_0^\infty \left[ (x - \tilde{x})^T Q (x - \tilde{x}) + u^T R u \right] dt
+	\end{equation}
+	\begin{itemize}
+		\item \textbf{Reference:} The target state is a constant position at 10 meters: $\tilde{x} = [10; 0]^T$.
+		\item \textbf{Weights:} $R=4$ and $Q = \text{diag}([1, 0])$. We penalize position error but not velocity error.
+	\end{itemize}
+	
+	\section{Infinite Horizon Solution}
+	
+	Since $T \to \infty$ and the reference $\tilde{x}$ is constant, the time-varying matrices $P(t)$ and $b(t)$ converge to constant values. We do not need to integrate backward in time; instead, we solve algebraic equations.
+	
+	\subsection{1. Feedback Gain (Algebraic Riccati Equation)}
+	The matrix $P$ is the unique positive definite solution to the Algebraic Riccati Equation (ARE):
+	\begin{equation}
+		F^T P + P F - P G R^{-1} G^T P + Q = 0
+	\end{equation}
+	The optimal feedback gain is $K_{fb} = R^{-1} G^T P$.
+	
+	\subsection{2. Feedforward Vector (Steady State)}
+	The differential equation for the auxiliary vector $b(t)$ is:
+	\begin{equation}
+		-\dot{b} = (F - G K_{fb})^T b + Q \tilde{x}
+	\end{equation}
+	At steady state, $\dot{b} = 0$. This reduces to a linear algebraic equation:
+	\begin{equation}
+		0 = (F - G K_{fb})^T b + Q \tilde{x} \implies b = -( (F - G K_{fb})^T )^{-1} Q \tilde{x}
+	\end{equation}
+	Note: The MATLAB code implements $b = ((F - G K_{fb})^T)^{-1} Q \tilde{x}$, which implies a sign convention change in the derivation or the control law summation. Specifically, if the control law is defined as $u^* = -K_{fb} x - R^{-1} G^T b$, the sign matches the code's implementation for tracking.
+	
+	\section{MATLAB Implementation}
+	
+	\begin{lstlisting}[caption={Infinite Horizon Tracking Setup (esercizio\_9\_12.m)}]
+		clear all; close all; clc;
+		
+		%% 1. Simulation Parameters
+		T = 100;          % Long horizon to approximate infinity
+		tstep = 0.0001;
+		
+		%% 2. System Definition
+		M = 2; B = 0.5;
+		
+		F = [0 1; 0 -B/M];
+		G = [0; 1/M];
+		H = [1; 0];
+		
+		%% 3. LQR Weights
+		R = 4;  
+		Rinv = inv(R);
+		Q = diag([1, 0]); % Penalize only position error
+		
+		%% 4. Reference Definition
+		% Constant reference: Position = 10, Velocity = 0
+		x_tilde = [10; 0];
+		
+		%% 5. Algebraic Solutions
+		% Solve Algebraic Riccati Equation for P
+		P = are(F, G*Rinv*G', Q);
+		
+		% Calculate Feedback Term K_term = G * R^-1 * G' * P
+		K_term = G*Rinv*G'*P; 
+		
+		% Calculate Constant Feedforward Vector b
+		% Corresponds to steady state of -b_dot = (F - GK)'b + Q*x_tilde
+		% Solving for b gives: b = inv((F - GK)') * Q * x_tilde (with sign adjustment)
+		b = inv((F - K_term)') * Q * x_tilde;
+		
+		%% 6. Simulation
+		sim("model_9_12.slx");
+	\end{lstlisting}
+	
+	\section{Simulink Implementation}
+	
+	The Simulink model implements the constant gain control law. Since $P$ and $b$ are constant, there is no need for data lookup or time-varying inputs.
+	
+	\subsection{1. Top Level View}
+	The top level simply connects the controller to the plant.
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.9\textwidth]{model_9_12_outer_view.png}
+		\caption{Closed-loop system with constant reference tracking.}
+		\label{fig:outer}
+	\end{figure}
+	
+	\subsection{2. Controller}
+	The controller implements the static control law:
+	\begin{equation}
+		u = \underbrace{-R^{-1} G^T P}_{\text{Feedback Gain}} x + \underbrace{R^{-1} G^T b}_{\text{Feedforward Gain}}
+	\end{equation}
+	
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{model_9_12_controller.png}
+		\caption{Controller block structure. Note that $P$ and $b$ are constant matrices/vectors.}
+		\label{fig:controller}
+	\end{figure}
+	
+	\subsection{3. Plant}
+	Standard state-space implementation of the mass-damper system.
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.7\textwidth]{model_9_12_system.png}
+		\caption{System dynamics $\dot{x} = Fx + Gu$.}
+		\label{fig:system}
+	\end{figure}
+	
+\end{document}

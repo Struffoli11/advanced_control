@@ -1,0 +1,28 @@
+\relax 
+\@writefile{toc}{\contentsline {section}{\numberline {1}Problem Formulation}{1}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1}System Dynamics}{1}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2}Optimization Objective}{1}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}MATLAB Implementation}{2}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {1}{\ignorespaces MATLAB Solution (esercizio\_2\_12.m)}}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}Simulink Implementation Details}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Reference Signal Generation}{4}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Generation of the reference trajectory $\tilde  {y}(t)$.}}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Differential Equation Solvers (Backward)}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.1}Matrix Riccati Equation}{4}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Simulink model \texttt  {Riccati\_P} for solving the DRE.}}{4}{}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:riccati_p}{{2}{4}{}{figure.2}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.2}Feedforward Vector Equation}{4}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Simulink model \texttt  {b\_simulink} for solving $\dot  {b}(t)$.}}{5}{}\protected@file@percent }
+\newlabel{fig:b_sim}{{3}{5}{}{figure.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Closed-Loop Tracking Simulation}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.3.1}Overview}{6}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Top-level view of the tracking simulation. Inputs are the reference signal (from Signal Editor) and the pre-computed time-varying gains.}}{6}{}\protected@file@percent }
+\newlabel{fig:tracking_outer}{{4}{6}{}{figure.4}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.3.2}Controller Subsystem}{6}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Internal structure of the Tracking Controller block. Note the summation of the feedback term (upper path) and feedforward term (lower path).}}{6}{}\protected@file@percent }
+\newlabel{fig:tracking_ctrl}{{5}{6}{}{figure.5}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.3.3}Plant Subsystem}{7}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces State-space implementation of the 4th-order system.}}{7}{}\protected@file@percent }
+\newlabel{fig:tracking_sys}{{6}{7}{}{figure.6}{}}
+\gdef \@abspage@last{7}

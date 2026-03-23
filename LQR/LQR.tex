@@ -1,0 +1,376 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+
+% Geometry settings
+\geometry{margin=1in}
+
+% Custom commands for notation consistency
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\trans}{^T}
+
+\title{Linear Quadratic Regulator (LQR) Notes}
+\author{Class Notes - A.P.}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\section{Introduction}
+	Let us consider a continuous time system:
+	\begin{equation}
+		\dot{x} = F(t)x(t) + G(t)u(t)
+	\end{equation}
+	and let us assume it is completely controllable and observable.
+	
+	Using the control law $u = -Kx$, the system dynamics are governed by:
+	\begin{equation}
+		\dot{x} = (A - BK)x
+	\end{equation}
+	The issue lies in choosing the appropriate matrix $K$ (gains) so as to arbitrarily fix the closed-loop eigenvalues. Under the hypothesis of a controllable and observable system, there always exists a solution.
+	
+	In the case of the $\mathcal{L}_2$ norm ($\| \cdot \|^2$), the cost functional to minimize is defined as:
+	\begin{equation}
+		\min_u J = \int_0^T [x(t)\trans Q x(t) + u(t)\trans R u(t)] dt
+	\end{equation}
+	where $Q \in \R^{n \times n}$ and $R \in \R^{m \times m}$.
+	
+	The optimal control requires to find the matrix $K$ which places the poles in closed loop so as to minimize the cost functional.
+	
+	\subsection{Properties of Weighting Matrices}
+	\begin{itemize}
+		\item $Q$ is \textbf{positive semidefinite} ($Q \ge 0$). We have to control not necessarily every dynamic (every state variable).
+		\item $R$ is \textbf{positive definite} ($R > 0$). We must control each control input (energy cost).
+		\item $Q = Q\trans$, $R = R\trans$ (Symmetric matrices).
+	\end{itemize}
+	
+	The functional $J$ represents the energy to minimize. It takes into account two terms:
+	\begin{enumerate}
+		\item $J_1 = \int_0^T x\trans Q x \, dt$: Deals with the energy associated with the closed-loop state variables, \textbf{weighted by matrix $Q$}.
+		\item The other deals with the energy associated with input $u$, \textbf{weighted by $R$}.
+	\end{enumerate}
+	
+	\section{Derivation via Hamiltonian}
+	
+	\subsection{Hamiltonian Function}
+	Let us write the Hamiltonian function:
+	\begin{align}
+		H &= \lambda\trans (Fx + Gu) + l(x,u) \\
+		&= \lambda\trans (Fx + Gu) + \frac{1}{2} x\trans Q x + \frac{1}{2} u\trans R u
+	\end{align}
+	The co-state equations are:
+	\begin{align}
+		\dot{\lambda}\trans &= - H_x = - \lambda\trans F - x\trans Q \\
+		\implies \dot{\lambda} &= - Qx - F\trans \lambda
+	\end{align}
+	With boundary condition $\lambda(T) = 0$ (for simple case).
+	
+	The optimality condition is:
+	\begin{align}
+		H_u &= \lambda\trans G + u\trans R = 0 \\
+		\implies u^* &= -R^{-1} G\trans \lambda
+	\end{align}
+	
+	\subsection{Hamiltonian System}
+	Substituting the control back into the dynamics, we get the Hamiltonian System:
+	\begin{equation}
+		\begin{cases}
+			\dot{x} = Fx - GR^{-1}G\trans \lambda \\
+			\dot{\lambda} = -Qx - F\trans \lambda
+		\end{cases}
+	\end{equation}
+	We can write the \textbf{Hamiltonian Matrix} $\mathbb{H}$:
+	\begin{equation}
+		\mathbb{H} \triangleq \begin{bmatrix} F & -GR^{-1}G\trans \\ -Q & -F\trans \end{bmatrix}
+	\end{equation}
+%	The eigenvalues of $\mathbb{H}$ are the optimal eigenvalues and their opposite values ($\lambda_1, \dots, \lambda_n, -\lambda_1, \dots, -\lambda_n$).
+	
+	\subsection{Riccati Equation Derivation}
+	Let us introduce the matrix $P(t)$ such that:
+	\begin{equation}
+		\lambda(t) = P(t) x(t), \quad P \in \R^{n \times n}, \quad P(T) = 0
+	\end{equation}
+	Differentiating $\lambda(t)$:
+	\begin{align}
+		\dot{\lambda} &= \dot{P}x + P\dot{x} \\
+		&= \dot{P}x + P(Fx - GR^{-1}G\trans Px)
+	\end{align}
+	Equating this to the co-state equation $\dot{\lambda} = -Qx - F\trans P x$:
+	\begin{equation}
+		-Qx - F\trans P x = \dot{P}x + PFx - P G R^{-1} G\trans P x
+	\end{equation}
+	Rearranging terms to satisfy the equation for any $x$:
+	\begin{equation}
+		[\dot{P} + PF + F\trans P - P G R^{-1} G\trans P + Q] x = 0
+	\end{equation}
+	This yields the \textbf{Differential Riccati Equation (DRE)}:
+	\begin{equation}
+		\dot{P} + PF + F\trans P - P G R^{-1} G\trans P + Q = 0
+	\end{equation}
+	\begin{itemize}
+		\item Non-linear in $P$ (quadratic form).
+		\item Among solutions, there is only one positive definite matrix $\bar{P}$. This provides the optimal gains for state feedback.
+	\end{itemize}
+	
+	\section{Finite Horizon LQR}
+	Consider the performance index with a terminal cost:
+	\begin{equation}
+		J = \frac{1}{2} x(T)\trans S x(T) + \frac{1}{2} \int_0^T [x\trans Q x + u\trans R u] dt
+	\end{equation}
+	where $S$ is positive semidefinite and symmetric. The term $\frac{1}{2} x(T)\trans S x(T)$ penalizes the state at terminal time.
+	The boundary condition for the Riccati equation becomes:
+	\begin{equation}
+		P(T) = S
+	\end{equation}
+	
+	\subsection{Backward Integration}
+	The boundary equation is given at terminal time $T$. Therefore, the equation must be integrated \textbf{backward in time}.
+	We define $\tau = T - t$.
+	The backward integration of $\dot{P} + \dots = 0$ with $P(T)=S$ is equivalent to forward integration of:
+	\begin{equation}
+		\dot{\hat{P}} = \hat{P}F + F\trans \hat{P} - \hat{P} G R^{-1} G\trans \hat{P} + Q, \quad \hat{P}(0) = S
+	\end{equation}
+	where $\hat{P}(\tau) = P(T-\tau) = P(t)$.
+	
+	\section{Infinite Horizon (Stationary) LQR}
+	When $T \to +\infty$, the problem becomes "Stationary".
+	\begin{equation}
+		\min_u J = \int_0^{+\infty} [x\trans Q x + u\trans R u] dt
+	\end{equation}
+	The terminal cost is not needed since the control must drive $x$ to the origin (otherwise $J$ is unbounded).
+	Under the assumption that the pair $(A, B)$ is controllable:
+	\begin{itemize}
+		\item $P(t)$ is guaranteed to converge to a stationary value.
+		\item $\dot{P} \to 0$.
+		\item The Kalman gain $K(t)$ becomes constant.
+	\end{itemize}
+	We obtain the \textbf{Algebraic Riccati Equation (ARE)}:
+	\begin{equation}
+		PF + F\trans P - P G R^{-1} G\trans P + Q = 0
+	\end{equation}
+	We retain the positive semi-definite solution.
+	
+	\section{Examples}
+	
+	\subsection{Example 1: Scalar System}
+	Consider the following system:
+	\begin{equation}
+		\dot{x} = u, \quad x(0) = x_0
+	\end{equation}
+	We want to minimize the following cost function:
+	\begin{equation}
+	J = \frac{1}{2} C x^2(T) + \frac{1}{2} \int_0^T u^2 dt.
+	\end{equation}
+	
+	From this cost function, we derive that: $Q=0, R=1, F=0, G=1, S=C$.
+	
+	The optimal control law is $u^* = -R^{-1}G\trans P x = -P x$.
+	
+	\begin{equation}
+		\begin{cases}
+			\dot{P} - P^2 = 0 \\
+			P(T) = C
+		\end{cases}
+	\end{equation}
+	Separation of variables: $\frac{dp}{P^2} = dt$. Integrating from $t$ to $T$:
+	\begin{align}
+		\int_t^T \frac{dp}{P^2} &= \int_t^T dt = T - t \\
+		\left[ -\frac{1}{P} \right]_t^T &= -\frac{1}{C} + \frac{1}{P(t)} = T - t \\
+		\frac{1}{P(t)} &= (T - t) + \frac{1}{C} = \frac{1 + C(T-t)}{C}
+	\end{align}
+	Solution:
+	\begin{equation}
+		P(t) = \frac{C}{1 + C(T-t)}
+	\end{equation}
+	Optimal Control:
+	\begin{equation}
+		u^*(t) = - \frac{C}{1 + C(T-t)} x(t)
+	\end{equation}
+	Closed loop dynamics: $\dot{x} = - \frac{C}{1 + C(T-t)} x$ (Asymptotically stable).
+	
+	\subsection{Example 2: Pure Inertia System}
+	System: $\dot{x} = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix} x + \begin{bmatrix} 0 \\ 1 \end{bmatrix} u$.
+	Cost: $J = \frac{1}{2} x(T)\trans S x(T) + \frac{1}{2} \int_0^T u^2 dt$, with $Q=0, R=1$.
+	Let $S = \begin{bmatrix} c_{11} & 0 \\ 0 & c_{22} \end{bmatrix}$.
+	
+	DRE: $\dot{P} + PF + F\trans P - P G R^{-1} G\trans P + Q = 0$.
+	Calculations yield a system of coupled differential equations for $P_{11}, P_{12}, P_{22}$.
+	\subsubsection*{Derivation of Scalar Riccati Equations}
+	
+	Starting from the general Differential Riccati Equation (DRE):
+	\begin{equation}
+		\begin{cases}
+			\dot{P} + PF + F^T P - P G R^{-1} G^T P + Q = 0 \\
+			P(T) = S
+		\end{cases}
+	\end{equation}
+	
+	Substituting the system matrices $F = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$, $G = \begin{bmatrix} 0 \\ 1 \end{bmatrix}$, $R=1$, $Q=0$:
+	\[
+	\dot{P} + P \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix} + \begin{bmatrix} 0 & 0 \\ 1 & 0 \end{bmatrix} P - P \begin{bmatrix} 0 \\ 1 \end{bmatrix} (1) \begin{bmatrix} 0 & 1 \end{bmatrix} P = 0
+	\]
+	
+	By definition, $P$ is symmetric:
+	\[
+	P = \begin{bmatrix} P_{11} & P_{12} \\ P_{12} & P_{22} \end{bmatrix}
+	\]
+	
+	Performing the matrix operations:
+	\[
+	\begin{bmatrix} \dot{P}_{11} & \dot{P}_{12} \\ \dot{P}_{12} & \dot{P}_{22} \end{bmatrix} + 
+	\begin{bmatrix} 0 & P_{11} \\ 0 & P_{12} \end{bmatrix} + 
+	\begin{bmatrix} 0 & 0 \\ P_{11} & P_{12} \end{bmatrix} - 
+	\begin{bmatrix} P_{12}^2 & P_{12}P_{22} \\ P_{12}P_{22} & P_{22}^2 \end{bmatrix} = 0
+	\]
+	
+	Equating the elements to zero yields the system of coupled differential equations:
+	\begin{equation}
+		\begin{cases}
+			\dot{P}_{11} - P_{12}^2 = 0 \\
+			\dot{P}_{12} + P_{11} - P_{12}P_{22} = 0 \\
+			\dot{P}_{22} + 2P_{12} - P_{22}^2 = 0
+		\end{cases}
+	\end{equation}
+	
+	Subject to the terminal conditions (where $S = \text{diag}(C_{11}, C_{22})$):
+	\begin{equation}
+		\begin{cases}
+			P_{11}(T) = C_{11} \\
+			P_{12}(T) = 0 \\
+			P_{22}(T) = C_{22}
+		\end{cases}
+	\end{equation}
+	\subsection{Example: Uncontrollable System}
+	\label{sec:uncontrollable}
+	% Based on top of image 9.26.09 AM
+	Consider the following system:
+	\begin{equation}
+		\dot{x} = \begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix} x + \begin{bmatrix} 0 \\ 1 \end{bmatrix} u
+	\end{equation}
+	Note that we have a \textbf{decoupled system} (matrix $A$ is diagonal). We cannot control $x_1$.
+	Since $x_1$ is associated with an unstable mode (eigenvalue $\lambda = 1 > 0$), the problem of minimizing the cost function is \textbf{not solvable}.
+	
+	\subsection{Example: Infinite Horizon Velocity Control}
+	\label{sec:infinite_velocity}
+	% Based on bottom of image 9.26.09 AM
+	Consider again the pure inertia system (pair $(A, B)$ is controllable):
+	\[
+	\dot{x} = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix} x + \begin{bmatrix} 0 \\ 1 \end{bmatrix} u
+	\]
+	We write $J$ in order to control the velocity ($x_2$) in the closed-loop system:
+	\begin{equation}
+		\min_u J = \int_0^{+\infty} [x_2^2 + u^2] dt, \quad R=1, \quad Q = \begin{bmatrix} 0 & 0 \\ 0 & 1 \end{bmatrix}
+	\end{equation}
+	Since $T \to +\infty$, $\dot{P} \to 0$. We solve the \textbf{Algebraic Riccati Equation (ARE)}:
+	\begin{equation}
+		PF + F^T P - P G R^{-1} G^T P + Q = 0
+	\end{equation}
+	Substituting the matrices:
+	\[
+	\begin{bmatrix} P_{11} & P_{12} \\ P_{12} & P_{22} \end{bmatrix} \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix} + 
+	\begin{bmatrix} 0 & 0 \\ 1 & 0 \end{bmatrix} \begin{bmatrix} P_{11} & P_{12} \\ P_{12} & P_{22} \end{bmatrix} - 
+	\begin{bmatrix} P_{12}^2 & P_{12}P_{22} \\ P_{12}P_{22} & P_{22}^2 \end{bmatrix} + 
+	\begin{bmatrix} 0 & 0 \\ 0 & 1 \end{bmatrix} = 0
+	\]
+	This yields the algebraic system:
+	\begin{equation}
+		\begin{cases}
+			P_{12}^2 = 0 \implies P_{12} = 0 \\
+			P_{11} - P_{12}P_{22} = 0 \implies P_{11} = 0 \\
+			2P_{12} - P_{22}^2 + 1 = 0 \implies -P_{22}^2 + 1 = 0 \implies P_{22} = \pm 1
+		\end{cases}
+	\end{equation}
+	To ensure $P$ is positive semi-definite, we choose the positive solution $P_{22} = 1$:
+	\begin{equation}
+		P_+ = \begin{bmatrix} 0 & 0 \\ 0 & 1 \end{bmatrix}
+	\end{equation}
+	The optimal control law is:
+	\begin{equation}
+		u^* = -R^{-1} G^T P x = - \begin{bmatrix} 0 & 1 \end{bmatrix} \begin{bmatrix} 0 & 0 \\ 0 & 1 \end{bmatrix} x = -x_2
+	\end{equation}
+	This confirms that the optimal strategy is pure velocity feedback.
+	last
+
+	\section{Advanced Topics: Exponential Weighting}
+	If we want to reach the desired goal in a given time, we can modify the cost function:
+	\begin{equation}
+		J = \int_0^{+\infty} e^{2\alpha t} (x\trans Q x + u\trans R u) dt
+	\end{equation}
+	The term $e^{\alpha t} x(t)$ must go to zero, forcing $x(t)$ to go to zero "faster" than $e^{-\alpha t}$.
+	
+	\textbf{Variable Transformation:}
+	Let $\hat{x}(t) = e^{\alpha t} x(t)$ and $\hat{u}(t) = e^{\alpha t} u(t)$.
+	The dynamics become:
+	\begin{align}
+		\dot{\hat{x}} &= \alpha e^{\alpha t} x(t) + e^{\alpha t} \dot{x}(t) \\
+		&= \alpha \hat{x} + e^{\alpha t} (Fx + Gu) \\
+		&= (F + \alpha I) \hat{x} + G \hat{u}
+	\end{align}
+	The cost function becomes standard in terms of $\hat{x}, \hat{u}$.
+	The optimal control is:
+	\begin{equation}
+		\hat{u}^* = -R^{-1} G\trans P \hat{x} \iff u^* = -R^{-1} G\trans P x
+	\end{equation}
+	Where $P$ is the solution to a new ARE using $(F+\alpha I)$ instead of $F$.
+	\subsection{Example: Controlling Position with Settling Time Requirements}
+	% Based on LQR_13.jpg
+	
+	\textbf{Problem Statement:} 
+		Consider again the pure inertia system (pair $(A, B)$ is controllable):
+	\[
+	\dot{x} = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix} x + \begin{bmatrix} 0 \\ 1 \end{bmatrix} u
+	\]
+	Write the cost function $J$ to also control position ($x_1$) and achieve $x_1 \to 0$ in less than $1$ second.
+	
+	The cost function is defined as:
+	\begin{equation}
+		\min_u J = \int_0^{+\infty} [q x_1^2 + x_2^2 + u^2] dt
+	\end{equation}
+	The weighting matrices and system matrices are:
+	\[
+	Q = \begin{bmatrix} q & 0 \\ 0 & 1 \end{bmatrix}, \quad R = 1, \quad G = \begin{bmatrix} 0 \\ 1 \end{bmatrix}, \quad F = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}
+	\]
+	We solve the Algebraic Riccati Equation (ARE):
+	\[
+	PF + F^T P - P G R^{-1} G^T P + Q = 0
+	\]
+	The resulting algebraic system is:
+	\begin{equation}
+		\begin{cases}
+			-P_{12}^2 + q = 0 \implies P_{12} = \sqrt{q} = \alpha \\
+			P_{11} - P_{12}P_{22} = 0 \implies P_{11} = P_{12}P_{22} \\
+			2P_{12} - P_{22}^2 + 1 = 0 \implies P_{22} = \sqrt{2\alpha + 1}
+		\end{cases}
+	\end{equation}
+	The optimal control law is:
+	\[
+	u^* = -R^{-1} G^T P x = -K^T x
+	\]
+	where $q$ is the degree of freedom we can tune.
+	\[
+	u^* = - \begin{bmatrix} 0 & 1 \end{bmatrix}P x = - \begin{bmatrix} P_{12} & P_{22} \end{bmatrix} x = - (\sqrt{q} x_1 + \sqrt{2\sqrt{q}+1} x_2)
+	\]
+	The closed-loop dynamics are:
+	\[
+	\dot{x} = (F - GK)x = \begin{bmatrix} 0 & 1 \\ -\sqrt{q} & -\sqrt{2\sqrt{q}+1} \end{bmatrix} x
+	\]
+	The closed-loop system stability depends on the eigenvalues of $(F - GK)$. The characteristic polynomial is:
+	\begin{align}
+		p(s) &= \det(sI - (F - GK)) = 0 \\
+		&= s^2 + \sqrt{2\sqrt{q}+1} \, s + \sqrt{q} = 0
+	\end{align}
+	Comparing this to the standard second-order form $s^2 + 2\xi \omega_n s + \omega_n^2$:
+	\begin{align}
+		\omega_n^2 &= \sqrt{q} \implies \omega_n = \sqrt[4]{q} \\
+		2\xi \omega_n &= \sqrt{2\sqrt{q}+1} \implies \xi = \frac{\sqrt{2\sqrt{q}+1}}{2\sqrt[4]{q}}
+	\end{align}
+	To find the settling time $t_{s, 1\%} \approx \frac{4.6}{\xi \omega_n}$:
+	\begin{equation}
+		t_{s, 1\%} = \frac{4.6}{\xi \omega_n} = \frac{9.2}{\sqrt{2\sqrt{q}+1}}
+	\end{equation}
+	We choose $\sqrt{q} $ in order to reach the desired goal ($t_s < 1$).
+\end{document}

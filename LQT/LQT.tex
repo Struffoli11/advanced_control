@@ -1,0 +1,545 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{shapes, arrows, positioning}
+
+% Geometry settings
+\geometry{margin=1in}
+
+% Custom commands for notation consistency
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\trans}{^T}
+\newcommand{\tildey}{\tilde{y}}
+\newcommand{\tildex}{\tilde{x}}
+\newcommand{\hatx}{\hat{x}}
+\newcommand{\dotx}{\dot{x}}
+
+% Block diagram styles
+\tikzstyle{block} = [draw, rectangle, minimum height=3em, minimum width=4em]
+\tikzstyle{sum} = [draw, circle, node distance=1cm]
+\tikzstyle{input} = [coordinate]
+\tikzstyle{output} = [coordinate]
+\tikzstyle{pinstyle} = [pin edge={to-,thin,black}]
+
+\title{Linear Quadratic Tracking (LQT)}
+\author{Class Notes - A.P.}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\section{Introduction}
+	
+	\subsection{Tracking Systems}
+	In trajectory following theory, controllers typically consist of state proportional feedback controllers together with feed-forward controllers involving the processing of the desired trajectory.
+	More generally, we may have regulators/trackers involving dynamic state feedback (such as proportional plus integral feedback).
+	
+	\subsection{Problem Formulation}
+	Consider the system:
+	\begin{equation}
+		\begin{cases}
+			\dot{x}(t) = F x(t) + G u(t) \\
+			y(t) = H^T x(t)
+		\end{cases}
+	\end{equation}
+	When attempting to control the system such that the output tracks a desired trajectory $\tilde{y}$, the performance index should involve the error $(\tilde{y} - y)$. A natural extension of the LQR performance index is:
+	\begin{equation}
+		J = \int_{t_0}^T [ u\trans R u + (y - \tilde{y})\trans Q (y - \tilde{y}) ] dt
+	\end{equation}
+	where $R$ is positive definite and $Q$ is positive semidefinite.
+	
+	\section{The Servo Problem}
+	
+	\subsection{The Least Norm Solution}
+	Thus, the least norm solution is:
+	\begin{equation}
+		\tilde{x} = H(H\trans H)^{-1} \tilde{y} = L \tilde{y}
+	\end{equation}
+	where $\tilde{x}$ is the desired state trajectory. What characterizes the trajectory $\tilde{x}$ is the important property that its component in the null space of $H\trans$ is zero.
+	The performance index becomes:
+	\begin{equation}
+		J = \int_{t_0}^T [ u\trans R u + (x - \tilde{x})\trans \mathcal{Q} (x - \tilde{x}) ] dt
+	\end{equation}
+	where $\mathcal{Q} = H Q H\trans$.
+	
+	\subsection{Augmented Regulator Formulation}
+	Our aim is to turn this into a standard regulator problem.
+	Let us substitute the desired signal $\tilde{y}$ in the expression for the desired state trajectory $\tilde{x}$:
+	\[
+	\tilde{x} = L \tilde{y} = L C\trans z
+	\]
+	By substituting into the performance index, we get:
+	\[
+	J = \int_{t_0}^T [ u\trans R u + (x - L C\trans z)\trans Q (x - L C\trans z) ] dt
+	\]
+	We note that $x - L C\trans z = [I \quad -LC\trans] \begin{bmatrix} x \\ z \end{bmatrix}$.
+	
+	This allows us to define the augmented state $\hat{x}$:
+	\begin{equation}
+		\hat{x} = \begin{bmatrix} x \\ z \end{bmatrix}, \quad
+		\dot{\hat{x}} = \hat{F} \hat{x} + \hat{G} u
+	\end{equation}
+	where:
+	\[
+	\hat{F} = \begin{bmatrix} F & 0 \\ 0 & A \end{bmatrix}, \quad
+	\hat{G} = \begin{bmatrix} G \\ 0 \end{bmatrix}
+	\]
+	The weighting matrix $\hat{Q}$ becomes symmetric and positive semidefinite:
+	\[
+	\hat{Q} = \begin{bmatrix} Q & -QLC\trans \\ -CL\trans Q & CL\trans Q LC\trans \end{bmatrix}
+	\]
+	
+	\subsection{Optimal Control Solution}
+	We have transformed the tracking problem into a regulation problem for the augmented system. The optimal control is given by:
+	\begin{equation}
+		u^* = -R^{-1} \hat{G}^T \hat{P} \hat{x}
+	\end{equation}
+	where $\hat{P}$ is the solution of the Riccati equation for the augmented system:
+	\begin{equation}
+		\dot{\hat{P}} + \hat{P}\hat{F} + \hat{F}^T\hat{P} - \hat{P}\hat{G}R^{-1}\hat{G}^T\hat{P} + \hat{Q} = 0, \quad \hat{P}(T) = 0
+	\end{equation}
+	
+	\subsection{Partitioning the Solution}
+	We can partition the matrix $\hat{P}$ to separate the dynamics of the plant state $x$ and the reference generator state $z$:
+	\begin{equation}
+		\hat{P} = \begin{bmatrix} P & P_{12} \\ P_{12}^T & P_{22} \end{bmatrix}
+	\end{equation}
+	where $P \in \mathbb{R}^{n \times n}$, $P_{12} \in \mathbb{R}^{n \times m}$, and $P_{22} \in \mathbb{R}^{m \times m}$.
+	
+	Substituting this into the control law:
+	\begin{align}
+		u^* &= -R^{-1} \begin{bmatrix} G^T & 0 \end{bmatrix} \begin{bmatrix} P & P_{12} \\ P_{21} & P_{22} \end{bmatrix} \begin{bmatrix} x \\ z \end{bmatrix} \\
+		&= -R^{-1} G^T P x - R^{-1} G^T P_{12} z
+	\end{align}
+	This structure clearly shows two distinct control actions:
+	\begin{equation}
+		u^* = \underbrace{K_{fb}^T x}_{\text{Feedback}} + \underbrace{K_{ff}^T z}_{\text{Feedforward}}
+	\end{equation}
+	
+	\subsection{Explicit Riccati Equations}
+	By expliciting the matrices in the augmented Riccati equation $\dot{\hat{P}} + \hat{P}\hat{F} + \dots = 0$, we perform the block matrix operations:
+	\[
+	\hat{P}\hat{F} = \begin{bmatrix} PF & P_{12}A \\ P_{21}F & P_{22}A \end{bmatrix}, \quad
+	\hat{F}^T\hat{P} = \begin{bmatrix} F^T P & F^T P_{12} \\ A^T P_{21} & A^T P_{22} \end{bmatrix}
+	\]
+	\[
+	\hat{P}\hat{G}R^{-1}\hat{G}^T\hat{P} = \begin{bmatrix} P G R^{-1} G^T P & P G R^{-1} G^T P_{12} \\ P_{21} G R^{-1} G^T P & P_{21} G R^{-1} G^T P_{12} \end{bmatrix}
+	\]
+	
+	Matching the blocks with the augmented $\hat{Q}$ matrix, we obtain three separate differential equations:
+	
+	1.  **For $P$ (Standard LQR):**
+	\begin{equation}
+		\dot{P} + PF + F^T P - P G R^{-1} G^T P + Q = 0
+	\end{equation}
+	
+	2.  **For $P_{12}$ (Cross-coupling/Feedforward):**
+	\begin{equation}
+		\dot{P}_{12} + P_{12} A + F^T P_{12} - P G R^{-1} G^T P_{12} - Q L C^T = 0
+	\end{equation}
+	Note: The term $-QLC^T$ comes from the top-right block of $\hat{Q}$.
+	
+	3.  **For $P_{22}$ (Reference cost):**
+	\begin{equation}
+		\dot{P}_{22} + P_{22} A + A^T P_{22} - P_{21} G R^{-1} G^T P_{12} + C L^T Q L C^T = 0
+	\end{equation}
+	
+	All equations are subject to the terminal condition $\hat{P}(T) = 0$.
+	
+	\section{Tracking Problem}
+	
+	\subsection{Problem Setup}
+	It may be that the desired trajectory $\tilde{y}(t)$ is known \textit{a priori} for all $t$ in the range $t_0 \le t \le T$. To address this, we set up a servo problem temporarily.
+	
+	Consider the $n$-dimensional linear system:
+	\begin{align}
+		\dot{x} &= Fx + Gu \\
+		y &= H^T x
+	\end{align}
+	We assume the pair $(F, G)$ is controllable and the pair $(F, H^T)$ is observable.
+	Suppose the reference signal $\tilde{y}$ is the output of a linear system (reference model):
+	\begin{align}
+		\dot{z} &= Az \\
+		\tilde{y} &= C^T z
+	\end{align}
+	where the pair (A, C) is not known and not necessarily controllable.
+	
+	We define the desired state trajectory as $\tilde{x} = L \tilde{y}$, where $L$ provides the least norm solution.
+	
+	The objective is to find the optimal control $u^*$ that minimizes the cost function:
+	\begin{equation}
+		J = \frac{1}{2}\int_{t_0}^T \left[ u^T R u + (x - \tilde{x})^T Q (x - \tilde{x}) \right] dt
+	\end{equation}
+	
+	\subsection{Derivation of the Feedforward Variable $b(t)$}
+	% Based on LQT_9.jpeg
+	
+	We do not know explicitly $P_{12}$ nor $z$. Let us define the vector $b(t)$ as:
+	\begin{equation}
+		b(t) = P_{12} z
+	\end{equation}
+	The derivative of $b(t)$ is computed as:
+	\begin{align}
+		\dot{b} &= \dot{P}_{12} z + P_{12} \dot{z} \\
+		&= - (P_{12} A + F^T P_{12} - P G R^{-1} G^T P_{12} - Q L C^T) z + P_{12} A z \\
+		&= - F^T (P_{12} z) + P G R^{-1} G^T (P_{12} z) + Q L (C^T z) \\
+		&= - F^T b + P G R^{-1} G^T b + Q L \tilde{y}
+	\end{align}
+	Rearranging the terms, we obtain the differential equation for $b(t)$:
+	\begin{equation}
+		-\dot{b} = (F^T - P G R^{-1} G^T) b - Q L \tilde{y}
+	\end{equation}
+	Or equivalently:
+	\begin{equation}
+		-\dot{b} = (F - G R^{-1} G^T P)^T b - Q L \tilde{y}
+	\end{equation}
+	The optimal control law is thus:
+	\begin{equation}
+		u^* = -R^{-1} G^T P x - R^{-1} G^T b
+	\end{equation}
+	
+	\subsubsection{Controller Block Diagram}
+	The equation is solved by backward integration to determine $b(t)$, which is then used in the optimal control law. The scheme consists of:
+	\begin{itemize}
+		\item A \textbf{feedforward action} (Robust): Computes $u_{ff}$ using the reference $\tilde{y}$ and $b$.
+		\item A \textbf{feedback action} (Stabilizing): Computes $u_{fb}$ using the state $x$ and $P$.
+	\end{itemize}
+	After having stabilized the system (via feedback), we use the feedforward control to improve performances.
+	
+	\subsection{Terminal Cost and Boundary Conditions}
+	% Based on LQT_10.jpeg
+	
+	In the case where we have a term in the cost function to weight the state at the terminal time, the cost function becomes:
+	\begin{equation}
+		J = \frac{1}{2} \int_{t_0}^T [ u^T R u + (x - \tilde{x})^T Q (x - \tilde{x}) ] dt + \frac{1}{2} (x(T) - \tilde{x}(T))^T S (x(T) - \tilde{x}(T))
+	\end{equation}
+	
+	\subsubsection{Adjoint Equations and Boundary Values}
+	The Hamiltonian is:
+	\[
+	H = \lambda^T (Fx + Gu) + \frac{1}{2} u^T R u + \frac{1}{2} (x - \tilde{x})^T Q (x - \tilde{x})
+	\]
+	The adjoint equation is:
+	\[
+	-\dot{\lambda} = H_x = F^T \lambda + Q(x - \tilde{x}) \implies \dot{\lambda} = -F^T \lambda - Q(x - \tilde{x})
+	\]
+	The terminal condition for the co-state is derived from the terminal cost gradient:
+	\begin{equation}
+		\lambda(T) = \psi_x[x(T)] = S(x(T) - \tilde{x}(T))
+	\end{equation}
+	
+	\subsubsection{Matching Conditions for $b(T)$}
+	If we choose the ansatz $\lambda(t) = P(t) x(t) + b(t)$, then at time $T$:
+	\begin{align}
+		\lambda(T) &= S(x(T) - \tilde{x}(T)) = S x(T) - S \tilde{x}(T) \\
+		\text{Also, } \lambda(T) &= P(T) x(T) + b(T)
+	\end{align}
+	Since $P(T) = S$ (from the standard Riccati boundary condition), we equate the remaining terms:
+	\begin{equation}
+		b(T) = -S \tilde{x}(T)
+	\end{equation}
+	Thus, to find $b(t)$, we integrate the differential equation:
+	\[
+	-\dot{b} = (F - G R^{-1} G^T P)^T b - Q L \tilde{y}
+	\]
+	Starting from the terminal condition $b(T) = -S \tilde{x}(T)$ backwards to $t_0$.
+	
+	Finally, the optimal control is computed as usual by deriving the Hamiltonian with respect to $u$:
+	\begin{equation}
+		H_u = \lambda^T G + u^T R = 0 \implies u^* = -R^{-1} G^T \lambda = -R^{-1} G^T P x - R^{-1} G^T b
+	\end{equation}
+	\section{Model Tracking}
+	
+	\subsection{Problem Formulation}
+	Assume we are given the linear system:
+	\begin{align}
+		\dot{x} &= Fx + Gu \\
+		y &= H^T x
+	\end{align}
+	We want to design a control scheme such that the output $y(t)$ tracks a signal $\tilde{y}(t)$ which is the response of a known linear system (the model):
+	\begin{align}
+		\dot{z} &= Az + B r \\
+		\tilde{y} &= C^T z
+	\end{align}
+	where $r(t)$ is a known deterministic disturbance or reference input.
+	The objective is to minimize the cost function:
+	\begin{equation}
+		J = \int_{t_0}^T \left[ u^T R u + (y - \tilde{y})^T Q (y - \tilde{y}) \right] dt
+	\end{equation}
+	We can define an augmented state $\hat{x} = \begin{bmatrix} x \\ z \end{bmatrix}$ and the augmented dynamics:
+	\begin{equation}
+		\dot{\hat{x}} = \underbrace{\begin{bmatrix} F & 0 \\ 0 & A \end{bmatrix}}_{\hat{F}} \hat{x} + \underbrace{\begin{bmatrix} G \\ 0 \end{bmatrix}}_{\hat{G}} u + \underbrace{\begin{bmatrix} 0 \\ B\end{bmatrix}}_{{\Gamma}} r
+	\end{equation}
+	The cost function can be rewritten in terms of the augmented state:
+	\begin{equation}
+		J = \int_{t_0}^T [ u^T R u + \hat{x}^T \hat{Q} \hat{x} ] dt, \quad \text{where } \hat{Q} = \begin{bmatrix} Q & -Q L C^T \\ -C L^T Q & C L^T Q L C^T \end{bmatrix}
+	\end{equation}
+	
+	\subsection{Hamiltonian Formulation}
+	% Based on LQT_12.jpeg
+	Let us write the Hamiltonian for the augmented system:
+	\begin{equation}
+		H = \lambda^T (\hat{F}\hat{x} + \hat{G}u + {\Gamma}r) + \frac{1}{2} u^T R u + \frac{1}{2} \hat{x}^T \hat{Q} \hat{x}
+	\end{equation}
+	The constraints on the adjoint equations are:
+	\begin{equation}
+		-\dot{\lambda} = H_{\hat{x}} = \hat{F}^T \lambda + \hat{Q} \hat{x}
+	\end{equation}
+	Thus:
+	\begin{equation}
+		\dot{\lambda} = -\hat{F}^T \lambda - \hat{Q} \hat{x}
+	\end{equation}
+	
+	The optimal control $u^*$ is given by equating the partial derivative of $H$ with respect to $u$ to zero:
+	\begin{equation}
+		H_u = \hat{G}^T \lambda + R u = 0 \implies u^* = -R^{-1} \hat{G}^T \lambda
+	\end{equation}
+	
+	\subsection{Derivation of Differential Equations}
+	We set the ansatz $\lambda = \hat{P}\hat{x} + \hat{b}$, where $\hat{b}$ is the solution to a differential equation.
+	Differentiating with respect to time:
+	\begin{equation}
+		\dot{\lambda} = \dot{\hat{P}}\hat{x} + \hat{P}\dot{\hat{x}} + \dot{\hat{b}} = \dot{\hat{P}}\hat{x} + \hat{P}(\hat{F}\hat{x} + \hat{G}u + {\Gamma}r) + \dot{\hat{b}}
+	\end{equation}
+	By substituting $u = u^*$, we get:
+	\begin{equation}
+		\dot{\lambda} = \dot{\hat{P}}\hat{x} + \hat{P}\hat{F}\hat{x} - \hat{P}\hat{G}R^{-1}\hat{G}^T(\hat{P}\hat{x} + \hat{b}) + \hat{P}{\Gamma}r + \dot{\hat{b}}
+	\end{equation}
+	Equating this to the adjoint equation expression $\dot{\lambda} = -\hat{F}^T \lambda - \hat{Q} \hat{x} = -\hat{F}^T (\hat{P}\hat{x} + \hat{b}) - \hat{Q} \hat{x}$:
+	\begin{equation}
+		-\hat{F}^T \lambda - \hat{Q} \hat{x} = \dot{\hat{P}}\hat{x} + \hat{P}\hat{F}\hat{x} - \hat{P}\hat{G}R^{-1}\hat{G}^T \hat{P}\hat{x} - \hat{P}\hat{G}R^{-1}\hat{G}^T \hat{b} + \hat{P}{\Gamma}r + \dot{\hat{b}}
+	\end{equation}
+	
+	Collecting terms, we get the following equations:
+	\begin{enumerate}
+		\item \textbf{Matrix Riccati Equation:}
+		\begin{equation}
+			\dot{\hat{P}} + \hat{P}\hat{F} + \hat{F}^T\hat{P} - \hat{P}\hat{G}R^{-1}\hat{G}^T\hat{P} + \hat{Q} = 0
+		\end{equation}
+		$\hat{P}$ is the solution to $\lambda(T) = \Psi_x = S \hat{x}(T)$.
+		
+		\item \textbf{Vector Differential Equation for $\hat{b}$:}
+		\begin{equation}
+			\dot{\hat{b}} + \hat{F}^T \hat{b} - \hat{P}\hat{G}R^{-1}\hat{G}^T \hat{b} + \hat{P}{\Gamma}r = 0
+		\end{equation}
+	\end{enumerate}
+	
+	\subsection{Partitioning and Solution for $b$}
+	% Based on LQT_13.jpeg
+	We can partition $\hat{b} = \begin{bmatrix} b \\ b_2 \end{bmatrix}$.
+	Starting from $\dot{\hat{b}} + [\hat{F}^T - \hat{P}\hat{G}R^{-1}\hat{G}^T]\hat{b} + \hat{P}{\Gamma}r = 0$, we can write the explicit matrix form:
+	\begin{equation}
+		-\begin{bmatrix} \dot{b} \\ \dot{b}_2 \end{bmatrix} = 
+		\left( \begin{bmatrix} F^T & 0 \\ 0 & A^T \end{bmatrix} - 
+		\begin{bmatrix} P & P_{12} \\ P_{21} & P_{22} \end{bmatrix} \begin{bmatrix} G \\ 0 \end{bmatrix} R^{-1} \begin{bmatrix} G^T & 0 \end{bmatrix} \right) \begin{bmatrix} b \\ b_2 \end{bmatrix} +
+		\begin{bmatrix} P & P_{12} \\ P_{21} & P_{22} \end{bmatrix} \begin{bmatrix} 0 \\ \Gamma \end{bmatrix} r
+	\end{equation}
+	
+	From the top row, we extract the differential equation for $b(t)$:
+	\begin{equation}
+		-\dot{b} = (F - G R^{-1} G^T P)^T b + P_{12} \Gamma r
+	\end{equation}
+	Since both $P$ (or $B_r$ notation from notes) and $r$ are known, we can solve through backward integration to obtain $b(t)$.
+	
+	\subsection{Optimal Control Law}
+	Thus, the optimal control $u^*$ is given by:
+	\begin{equation}
+		u^* = -R^{-1} \hat{G}^T (\hat{P}\hat{x} + \hat{b}) = -R^{-1} G^T P x - R^{-1} G^T P_{12} z - R^{-1} G^T b
+	\end{equation}
+	
+	\section{Infinite Horizon Servo Problem}
+	
+	\subsection{Problem Formulation}
+	% Based on LQT_14.jpeg
+	We consider the servo mechanism problem with an **Infinite Horizon** ($T \to +\infty$).
+	Assuming the system dynamics:
+	\begin{align}
+		\dot{x} &= Fx + Gu \\
+		y &= H^T x
+	\end{align}
+	And a reference model:
+	\begin{align}
+		\dot{z} &= Az \\
+		\tilde{y} &= C^T z
+	\end{align}
+	When $T \to +\infty$, meaning that the terminal time is much larger than any time constant in the plant, we need the cost function to converge to a finite value. This implies the following conditions must verify:
+	\[
+	\hat{x} \to 0, \quad u \to \tilde{u}
+	\]
+	where $\tilde{u}$ is the control at steady state that keeps the state on track on the desired trajectory.
+	Thus, we can modify the cost function:
+	\begin{equation}
+		J = \frac{1}{2} \int_{t_0}^\infty \left[ (u - \tilde{u})^T R (u - \tilde{u}) + (x - \tilde{x})^T Q (x - \tilde{x}) \right] dt
+	\end{equation}
+	
+	\subsection{Hamiltonian and Optimality}
+	Let us compute the Hamiltonian:
+	\begin{equation}
+		H = \lambda^T (\hat{F}\hat{x} + \hat{G}u) + \frac{1}{2} (u - \tilde{u})^T R (u - \tilde{u}) + \frac{1}{2} \hat{x}^T \hat{Q} \hat{x}
+	\end{equation}
+	From the constraints on the adjoint equations, we get:
+	\begin{equation}
+		-\dot{\lambda} = \hat{F}^T \lambda + \hat{Q} \hat{x} \implies \dot{\lambda} = -\hat{F}^T \lambda - \hat{Q} \hat{x}
+	\end{equation}
+	Next, we compute the optimal control $u^*$:
+	\begin{equation}
+		H_u = \hat{G}^T \lambda + R(u - \tilde{u}) = 0
+	\end{equation}
+	\begin{equation}
+		\implies (u - \tilde{u}) = -R^{-1} \hat{G}^T \lambda \implies u^* = \tilde{u} - R^{-1} \hat{G}^T \lambda
+	\end{equation}
+	
+	% Based on LQT_15.jpeg
+	By putting $\lambda = \hat{P}\hat{x} + \hat{b}$, we get:
+	\begin{equation}
+		u^* = \tilde{u} - R^{-1} \hat{G}^T \hat{P} \hat{x} - R^{-1} \hat{G}^T \hat{b}
+	\end{equation}
+	Note that since both $\hat{x}$ and $\hat{b}$ converge, we end up with $u^* = \tilde{u}$.
+	
+	To get a control which depends on the plant state $x$ and on the free evolution system state $z$, we can write:
+	\[
+	\dot{\lambda} = \dot{\hat{P}}\hat{x} + \hat{P}\dot{\hat{x}} + \dot{\hat{b}} = \dot{\hat{P}}\hat{x} + \hat{P}(\hat{F}\hat{x} + \hat{G}\tilde{u} - \hat{G}R^{-1}\hat{G}^T(\hat{P}\hat{x} + \hat{b})) + \dot{\hat{b}}
+	\]
+	Comparing this with $\dot{\lambda} = -\hat{F}^T(\hat{P}\hat{x} + \hat{b}) - \hat{Q}\hat{x}$ and collecting terms:
+	
+	\begin{enumerate}
+		\item \textbf{Riccati Equation:} (Quadratic in $\hat{P}$)
+		\begin{equation}
+			\hat{P}\hat{F} + \hat{F}^T\hat{P} - \hat{P}\hat{G}R^{-1}\hat{G}^T\hat{P} + \hat{Q} = 0
+		\end{equation}
+		This is the Algebraic Riccati Equation (ARE), solved in Matlab using \texttt{care}.
+		
+		\item \textbf{Feedforward Equation:} (Linear in $\hat{b}$)
+		\begin{equation}
+			\dot{\hat{b}} = -(\hat{F} - \hat{G}R^{-1}\hat{G}^T\hat{P})^T \hat{b} - \hat{P}\hat{G}\tilde{u}
+		\end{equation}
+		At steady state ($\dot{\hat{b}} = 0$), we can solve for the algebraic relationship.
+	\end{enumerate}
+	
+	\subsection{Optimal Control Law}
+	The optimal control is:
+	\begin{equation}
+		u^* = \tilde{u} - R^{-1} G^T P x - R^{-1} G^T P_{12} z - R^{-1} G^T b
+	\end{equation}
+	where the term $- R^{-1} G^T P_{12} z - R^{-1} G^T b$ compensates for the reference and ensures $u^* \to \tilde{u}$ at steady state.
+	
+	\section{Infinite Horizon Model Tracking}
+	
+	\subsection{Problem Formulation}
+	% Based on LQT_11.jpeg
+	Assume we are given the linear system:
+	\begin{align}
+		\dot{x} &= Fx + Gu \\
+		y &= H^T x
+	\end{align}
+	We want to design a control scheme such that the output tracks a signal $\tilde{y}(t)$ which is the response of a linear system (or model) subject to a known input $r$:
+	\begin{align}
+		\dot{z} &= Az + B r \\
+		\tilde{y} &= C^T z
+	\end{align}
+	Note that the term $B r$ can be considered as a known disturbance.
+	
+	\subsection{Augmented System}
+	We define the augmented state vector $\hat{x} = \begin{bmatrix} x \\ z \end{bmatrix}$. The augmented dynamics are:
+	\begin{equation}
+		\dot{\hat{x}} = \underbrace{\begin{bmatrix} F & 0 \\ 0 & A \end{bmatrix}}_{\hat{F}} \hat{x} + \underbrace{\begin{bmatrix} G \\ 0 \end{bmatrix}}_{\hat{G}} u + \underbrace{\begin{bmatrix} 0 \\ B \end{bmatrix}}_{{\Gamma}} r
+	\end{equation}
+	The objective is to minimize the cost function:
+	\begin{equation}
+		J = \frac{1}{2}\int_{t_0}^T \left[ (u - \tilde{u})^T R (u - \tilde{u}) + \hat{x}^T \hat{Q} \hat{x} \right] dt
+	\end{equation}
+	where:
+	\[
+	\hat{Q} = \begin{bmatrix} Q & -QLC^T \\ -CL^T Q & CL^T Q LC^T \end{bmatrix} \quad \text{(Derived from error weighting)}
+	\]
+	
+	\subsection{Optimization Solution}
+	% Based on LQT_12.jpeg
+	We write the Hamiltonian:
+	\begin{equation}
+		H = \lambda^T (\hat{F}\hat{x} + \hat{G}u + \hat{\Gamma}r) + \frac{1}{2} (u - \tilde{u})^T R (u - \tilde{u}) + \frac{1}{2} \hat{x}^T \hat{Q} \hat{x}
+	\end{equation}
+	The optimal control condition is $H_u = 0 \implies u^* = -R^{-1} \hat{G}^T \lambda$.
+	
+	We assume a solution of the form:
+	\begin{equation}
+		\lambda = \hat{P} \hat{x} + \hat{b}
+	\end{equation}
+	Differentiating and substituting into the adjoint equations leads to two sets of equations:
+	\begin{enumerate}
+		\item \textbf{Matrix Riccati Equation (for $\hat{P}$):}
+		\[ \dot{\hat{P}} + \hat{P}\hat{F} + \hat{F}^T\hat{P} - \hat{P}\hat{G}R^{-1}\hat{G}^T\hat{P} + \hat{Q} = 0 \]
+		\item \textbf{Vector Differential Equation (for $\hat{b}$):}
+		\[ \dot{\hat{b}} + \hat{F}^T \hat{b} - \hat{P}\hat{G}R^{-1}\hat{G}^T \hat{b} + \hat{P}{\Gamma}r = 0 \]
+	\end{enumerate}
+	
+	\subsection{Solution Partitioning}
+	% Based on LQT_13.jpeg
+	We partition the vector $\hat{b} = \begin{bmatrix} b \\ b_2 \end{bmatrix}$.
+	Focusing on the top component $b$ (which relates to the plant state $x$), we derive its specific differential equation:
+	\begin{equation}
+		-\dot{b} = (F - G R^{-1} G^T P)^T b + P_{12} B_r r
+	\end{equation}
+	This equation is linear and forced by the reference input $r$. Since $B$ and $r$ are known, we can solve for $b(t)$ via **backward integration**.
+	
+	The optimal control law is:
+	\begin{equation}
+		u^* = -R^{-1} G^T (P x + P_{12} z + b)
+	\end{equation}
+	This expands to:
+	\[
+	u^* = \underbrace{-R^{-1} G^T P x}_{\text{Feedback}} \underbrace{- R^{-1} G^T P_{12} z - R^{-1} G^T b}_{\text{Feedforward}}
+	\]
+	
+	\newpage
+	
+	\section{Infinite Horizon Tracking}
+	
+	\subsection{General Tracking ($T \to \infty$)}
+	% Based on LQT_16.jpeg
+	When the terminal time $T \to \infty$, the problem becomes stationary. To ensure the cost function remains bounded, the system variables must converge to steady-state values satisfying the tracking requirement.
+	\begin{itemize}
+		\item $x(t) \to \tilde{x}$
+		\item $u(t) \to \tilde{u}$
+	\end{itemize}
+	We modify the cost function to penalize deviations from these steady states:
+	\begin{equation}
+		J = \frac{1}{2} \int_{t_0}^{\infty} \left[ (u - \tilde{u})^T R (u - \tilde{u}) + (x - \tilde{x})^T Q (x - \tilde{x}) \right] dt
+	\end{equation}
+	The optimal control becomes:
+	\begin{equation}
+		u^* = \tilde{u} - R^{-1} G^T \lambda
+	\end{equation}
+	Using $\lambda = Px + b$:
+	\begin{itemize}
+		\item $P$ is the constant solution to the **Algebraic Riccati Equation (ARE)**.
+		\item $b$ is the solution to the differential equation:
+		\begin{equation}
+			\dot{b} = -(F - G R^{-1} G^T P)^T b + Q \tilde{x} - P G \tilde{u}
+		\end{equation}
+		where at steady state $\dot{b}=0$).
+	\end{itemize}
+	
+	\subsection{Infinite Horizon Model Tracking}
+	% Based on LQT_17.jpeg and LQT_18.jpeg
+	For the model tracking problem on an infinite horizon, we aim to track the reference model $\dot{z} = Az + B_r r$.
+	The control law takes the form:
+	\begin{equation}
+		u^* = \tilde{u} - R^{-1} G^T P x - R^{-1} G^T b
+	\end{equation}
+	where $\tilde{u}$ compensates for the steady state of the reference.
+	
+	\subsubsection{Steady State Formulation}
+	At steady state, the differential equation for $b$ becomes algebraic. We can compute $b$ to compensate for the forcing term $P_{12} \Gamma r$ (or $P_{12} B_r r$).
+	\begin{equation}
+		0 = (F - G R^{-1} G^T P)^T b + \text{forcing terms}
+	\end{equation}
+	shows the structure where the feedforward path now includes a static gain or a stable filter that processes $r$ to generate the necessary offset $\tilde{u}$ and the transient compensation $b$.
+	
+	
+\end{document}

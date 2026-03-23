@@ -1,0 +1,212 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+
+% Geometry settings
+\geometry{margin=1in}
+
+% Colors for code highlighting
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+% MATLAB Code Style
+\lstdefinestyle{mystyle}{
+	backgroundcolor=\color{backcolour},   
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{magenta},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\footnotesize,
+	breakatwhitespace=false,         
+	breaklines=true,                 
+	captionpos=b,                    
+	keepspaces=true,                 
+	numbers=left,                    
+	numbersep=5pt,                  
+	showspaces=false,                
+	showstringspaces=false,
+	showtabs=false,                  
+	tabsize=2,
+	language=Matlab
+}
+
+\lstset{style=mystyle}
+
+\title{Advanced Control: Exercise November 11th, 2025: Nonlinear Pendulum Swing-Up}
+\author{Class Notes - A.P.}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\section{Problem Description}
+	
+	Consider a simple pendulum. The goal is to bring the pendulum to the upright position ($\theta = \pi$) within $T = 20$ seconds.
+	
+	The dynamic system is described by the nonlinear equation:
+	\begin{equation}
+		ML^2 \ddot{\theta} = -MgL \sin(\theta) + u
+	\end{equation}
+	Parameters:
+	\begin{itemize}
+		\item $M = 1 \, \text{kg}$: Mass
+		\item $L = 0.1 \, \text{m}$: Length
+		\item $g = 9.81 \, \text{m/s}^2$: Gravity
+	\end{itemize}
+	
+	\subsection{State-Space Representation}
+	We define the state vector $x = \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} = \begin{bmatrix} \theta \\ \dot{\theta} \end{bmatrix}$.
+	The state-space equations are:
+	\begin{align}
+		\dot{x}_1 &= x_2 \\
+		\dot{x}_2 &= \frac{u}{ML^2} - \frac{g}{L} \sin(x_1)
+	\end{align}
+	
+	\subsection{Equilibrium Analysis}
+	We want to stabilize the pendulum in the upward position. The equilibrium point is:
+	\[
+	\bar{x}_1 = \pi \, (\text{180}^\circ), \quad \bar{x}_2 = 0
+	\]
+	The required equilibrium control input $\bar{u}$ is calculated by setting $\dot{x}_2 = 0$:
+	\[
+	\bar{u} = MLg \sin(\bar{x}_1) = MLg \sin(\pi) = 0
+	\]
+	
+	\section{Linearization and Control Design}
+	
+	We linearize the system around the unstable equilibrium point $\bar{x} = [\pi, 0]^T, \bar{u} = 0$.
+	Defining $\delta x = x - \bar{x}$ and $\delta u = u - \bar{u}$, the linearized dynamics are $\delta \dot{x} = F \delta x + G \delta u$.
+	
+	\subsection{Jacobian Matrices}
+	The Jacobian matrices are derived as follows:
+	\begin{equation}
+		F = \frac{\partial f}{\partial x}\bigg|_{\bar{x}} = \begin{bmatrix} 0 & 1 \\ -\frac{g}{L} \cos(\bar{x}_1) & 0 \end{bmatrix} = \begin{bmatrix} 0 & 1 \\ \frac{g}{L} & 0 \end{bmatrix}
+	\end{equation}
+	Note: Since $\cos(\pi) = -1$, the term $-\frac{g}{L} \cos(\pi)$ becomes $+\frac{g}{L}$.
+	
+	\begin{equation}
+		G = \frac{\partial f}{\partial u}\bigg|_{\bar{u}} = \begin{bmatrix} 0 \\ \frac{1}{ML^2} \end{bmatrix}
+	\end{equation}
+	
+	\subsection{Finite Horizon LQR}
+	We formulate a finite-horizon LQR problem with cost function:
+	\begin{equation}
+		J = \int_0^{T} (\delta x^T Q \delta x + \delta u^T R \delta u) \, dt + \delta x(T)^T S \delta x(T)
+	\end{equation}
+	where $T=20$ seconds. The optimal control is:
+	\[
+	\delta u^*(t) = -R^{-1} G^T P(t) \delta x(t)
+	\]
+	Since this is a finite horizon problem, $P(t)$ is time-varying and is the solution to the Differential Riccati Equation (DRE).
+	
+	\section{MATLAB Solution}
+	
+	The solution involves solving the Differential Riccati Equation using a Simulink model, and then using the resulting time-varying gain $K(t)$ to control the nonlinear plant in another Simulink simulation.
+	
+	\begin{lstlisting}[caption={Main Script: Parameters and Simulation}]
+		%% Parameters Definition
+		T = 20;         % Simulation time horizon
+		tstep = 0.001;  % Time step
+		
+		% System Physical Parameters
+		M = 1;
+		L = 0.1;
+		g = 9.81;
+		
+		% Equilibrium Point (Upright position)
+		x1r = pi;       % 180 degrees in radians
+		x2r = 0;        % Zero velocity
+		x_eq = [x1r; x2r];
+		u_eq = 0;
+		
+		% Linearized System Matrices
+		% Note: F matrix calculation uses cos(pi) = -1 explicitly here
+		F = [0, 1; -(g/L)*cos(x1r), 0]; 
+		G = [0; 1/(M*L^2)];
+		
+		% LQR Weighting Matrices
+		Q = diag([1, 100]);  % Penalize velocity error more heavily
+		R = 100;             % High penalty on control effort
+		Rinv = inv(R);
+		
+		% Terminal Cost Weighting
+		S = diag([10^6, 1]); % Very high penalty on final position error to ensure convergence
+		
+		%% Solve Differential Riccati Equation (DRE)
+		P_0 = S; % Initial condition for backward integration is the terminal cost S
+		
+		% Run Simulink model "Riccati_P" to solve DRE backward in time
+		P_sim_data = sim("Riccati_P");
+		
+		% The simulation returns P(t) integrated backward (from tau=0 to tau=T).
+		% We need to flip it to get P(t) forward (from t=0 to t=T) for the controller.
+		P_values = P_sim_data.P.signals.values;
+		P.P.signals.values = flip(P_values, 3); 
+		% Note: '3' indicates flipping along the 3rd dimension (time for matrix signals)
+		
+		%% Non-linear System Simulation
+		% Run the nonlinear plant simulation with the time-varying gain
+		sim("pendulum22.slx");
+	\end{lstlisting}
+	
+	\section{Simulink Implementation}
+	
+	The solution utilizes two distinct Simulink models.
+	
+	\subsection{1. Solving the Riccati Equation (\texttt{Riccati\_P})}
+	This model integrates the Differential Riccati Equation (DRE) $\dot{P} = - (F^T P + P F - P G R^{-1} G^T P + Q)$.
+	Since the DRE has a terminal boundary condition $P(T) = S$, it is solved \textbf{backward in time}.
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{RICCATI.png}
+		\caption{Simulink model implementing the matrix differential equation for $P(t)$.}
+		\label{fig:riccati_model}
+	\end{figure}
+	
+	\begin{itemize}
+		\item \textbf{Structure:} The diagram implements the matrix operations for $\dot{P}$.
+		\item \textbf{Inputs:} The constant matrices $F, G, Q, R^{-1}$ are used as gains or inputs.
+		\item \textbf{Integration:} The integrator block computes $P(t)$ starting from the initial condition $P(0) = S$ (which corresponds to $P(T)$ in the forward time frame).
+		This is why before using P in the next Simulink model, we flip the resulting matrix P.
+	\end{itemize}
+	
+	\subsection{2. Nonlinear Pendulum Control (\texttt{pendulum22})}
+	This model simulates the actual nonlinear pendulum dynamics under the control of the time-varying LQR gain computed previously.
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{MODEL_1.png}
+		\caption{Top-level view of the nonlinear pendulum simulation.}
+		\label{fig:pendulum_model}
+	\end{figure}
+	
+	\begin{itemize}
+		\item \textbf{Plant Dynamics:} The central block implements the nonlinear equations $\dot{x}_1 = x_2$ and $\dot{x}_2 = \frac{u}{ML^2} - \frac{g}{L}\sin(x_1)$.
+		\item \textbf{Controller Block (\texttt{Kfb}):} This subsystem (detailed below) calculates the feedback control.
+		\item \textbf{Feedback Loop:} The state $x$ is fed back, compared to the reference (implicitly handled by the linearization coordinates), and multiplied by the gain.
+	\end{itemize}
+	
+	\subsubsection*{Controller Subsystem (\texttt{Kfb})}
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{MODEL_2.png}
+		\caption{Inside the Controller Block: Time-varying Gain Application.}
+		\label{fig:controller_block}
+	\end{figure}
+	
+	\begin{itemize}
+		\item \textbf{Time-Varying P:} The block \texttt{P.P} reads the pre-computed Riccati solution $P(t)$ from the workspace.
+		\item \textbf{Gain Calculation:} The gain $K(t) = R^{-1} G^T P(t)$ is computed dynamically.
+		\item \textbf{Control Law:} The final control input is generated as $u = -K(t) \cdot \delta x$. Ideally, this block should also add the equilibrium input $\bar{u}$ (which is 0 in this case).
+	\end{itemize}
+	
+\end{document}

@@ -1,0 +1,247 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+
+% Geometry settings
+\geometry{margin=1in}
+
+% Colors for code highlighting
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+% MATLAB Code Style
+\lstdefinestyle{mystyle}{
+	backgroundcolor=\color{backcolour},   
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{blue},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\footnotesize,
+	breakatwhitespace=false,         
+	breaklines=true,                 
+	captionpos=b,                    
+	keepspaces=true,                 
+	numbers=left,                    
+	numbersep=5pt,                  
+	showspaces=false,                
+	showstringspaces=false,
+	showtabs=false,                  
+	tabsize=2,
+	language=Matlab
+}
+
+\lstset{style=mystyle}
+
+\title{Advanced Control: Exercise October 14th, 2025: Dido's Problem}
+\author{Class Notes A.P.}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\section{Problem Formulation}
+	
+	\textbf{Objective:} Find the best curve having a fixed length $L$ which encloses the maximum area.
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.7\linewidth]{dido}
+		\caption{Dido's Isoperimetric Problem [Introduction to Dynamic Systems, David G. Luenberger, Chapter 11]}
+		\label{fig:dido}
+	\end{figure}
+	
+	We define the system dynamics as:
+	\begin{align}
+		\dot{x} &= u \\
+		x(0) &= 0, \quad x(T) = 0
+	\end{align}
+	where $x(t)$ represents the position (or height) and $u(t)$ is the control input (slope).
+	
+	\subsection{Constraints and Cost}
+	We introduce an auxiliary state $y(t)$ to track the length of the curve. The differential element of length is $ds = \sqrt{1 + u^2} dt$.
+	\begin{align}
+		\dot{y} &= \sqrt{1 + u^2} \\
+		y(0) &= 0 \\
+		y(T) &= L \quad \text{(Fixed length constraint)}
+	\end{align}
+	The goal is to maximize the area $J$:
+	\begin{equation}
+		\max_u J = \int_0^T x \, dt
+	\end{equation}
+	
+	\section{Analytical Solution}
+	
+	We form the Hamiltonian $H$. Note that since we maximize $\int x dt$, the running cost is $x$.
+	\begin{equation}
+		H(x, y, u, \lambda) = \lambda_x u + \lambda_y \sqrt{1+u^2} + x
+	\end{equation}
+	
+	\subsection{Adjoint Equations}
+	The co-state dynamics are $\dot{\lambda} = -\nabla_{state} H$:
+	\begin{align}
+		\dot{\lambda}_x &= - \frac{\partial H}{\partial x} = -1 \\
+		\dot{\lambda}_y &= - \frac{\partial H}{\partial y} = 0
+	\end{align}
+	Solving these differential equations gives:
+	\begin{align}
+		\lambda_x(t) &= A - t \quad \text{(Linear)} \\
+		\lambda_y(t) &= B \quad \text{(Constant)}
+	\end{align}
+	
+	\subsection{Optimality Condition}
+	Stationarity condition $\frac{\partial H}{\partial u} = 0$:
+	\begin{equation}
+		\frac{\partial H}{\partial u} = \lambda_x + \lambda_y \frac{u}{\sqrt{1+u^2}} = 0
+	\end{equation}
+	Substituting the co-states:
+	\begin{equation}
+		(A - t) + B \frac{u}{\sqrt{1+u^2}} = 0
+	\end{equation}
+	This algebraic equation links the optimal control $u^*$ to time $t$.
+	
+	\newpage
+	\section{MATLAB Solution}
+	
+	The following code solves the problem numerically using the \texttt{fmincon} solver. It implements the "Gradient Method," where the gradient of the cost function is computed manually using the adjoint variables to speed up convergence.
+	
+	\begin{lstlisting}[caption={Dido's Problem with Analytical Gradient}]
+		clear; clc; close all;
+		
+		T = 1;
+		L = 1.5;      % Adjusted length to be > T
+		N = 500;      % Number of time nodes
+		dt = T/N;     % Time step size
+		
+		% Gradient method: iterative way to find max/min of a function
+		
+		% Initial guess for the control
+		u0 = 0.1*ones(N,1);
+		
+		% Optimization Options
+		% "SpecifyObjectiveGradient", true -> We provide the gradient manually
+		options = optimoptions("fmincon", "Algorithm","sqp", ...
+		"SpecifyObjectiveGradient",true, ...
+		"Display","iter", "MaxIterations",1000);
+		
+		% Solve using fmincon
+		u_opt = fmincon(@(u)objective_with_grad(u, dt), u0, ...
+		[], [], [], [], [], [], @(u)final_constraints(u, dt, L), options);
+		
+		% Forward integration to get optimal trajectories
+		[x, y] = forward_dynamics(u_opt, dt);
+		
+		% Plot the optimal trajectory
+		figure;
+		plot(linspace(0, T, N+1), x);
+		xlabel('Time t (or X position)');
+		ylabel('State x (Height)');
+		title('Optimal Trajectory (Dido''s Problem)');
+		grid on;
+		
+		% --- Helper Functions ---
+		
+		function [x, y] = forward_dynamics(u, dt)
+		N = length(u);
+		x = zeros(N+1, 1);
+		y = zeros(N+1, 1);
+		for i = 1:N
+		% Euler integration of state dynamics
+		x(i+1) = x(i) + u(i) * dt; 
+		y(i+1) = y(i) + sqrt(1 + u(i)^2) * dt;
+		end
+		end
+		
+		% Objective Function + Gradient Calculation
+		function [J, g] = objective_with_grad(u, dt)
+		[x, y] = forward_dynamics(u, dt);
+		
+		% Negate J to perform maximization (fmincon minimizes by default)
+		J = -sum(x)*dt; 
+		
+		N = length(u);
+		
+		% Define co-state variables (Adjoint variables)
+		lambda_x = zeros(N+1, 1);
+		lambda_y = zeros(N+1, 1);
+		
+		% Transversality conditions (lambda(T) = 0)
+		lambda_x(end) = 0;
+		lambda_y(end) = 0;
+		
+		% Backward integration of co-states
+		for i = N:-1:1
+		lambda_x(i) = lambda_x(i+1) + dt; % deriv of -lambda_x = -1
+		lambda_y(i) = lambda_y(i+1);      % deriv of -lambda_y = 0
+		end
+		
+		% Compute Gradient g
+		g = zeros(N, 1); 
+		for k = 1:N
+		% dH/du calculation
+		term = lambda_x(k+1) + lambda_y(k+1)*(u(k)/sqrt(1+u(k)^2));
+		g(k) = -term * dt; % Negative because we are minimizing -J
+		end
+		end
+		
+		% Constraints
+		function [c, ceq] = final_constraints(u, dt, L)
+		[x, y] = forward_dynamics(u, dt);
+		c = []; 
+		% Equality: Final height = 0, Final length = L
+		ceq = [x(end) - 0; y(end) - L]; 
+		end
+	\end{lstlisting}
+	
+	\newpage
+	\section{Beginner's Guide to the Code}
+	
+	This section explains the MATLAB code concepts for someone new to functions and optimization.
+	
+	\subsection{1. Functions in MATLAB}
+	Think of a function as a separate machine. You give it inputs, and it gives you outputs.
+	\begin{itemize}
+		\item \textbf{Definition:} defined by \texttt{function [outputs] = name(inputs)}.
+		\item \textbf{Example in Code:} \texttt{forward\_dynamics} is a machine where you input the control \texttt{u} and time step \texttt{dt}. Inside, it runs a \texttt{for} loop (Euler integration) to calculate how the system evolves over time. It outputs the history of states \texttt{x} and \texttt{y}.
+	\end{itemize}
+	
+	\subsection{2. What is fmincon?}
+	\texttt{fmincon} is a powerful built-in solver. Its name stands for \textbf{F}ind \textbf{MIN}imum of a function with \textbf{CON}straints.
+	It works like a blind hiker trying to find the lowest point in a valley:
+	\begin{enumerate}
+		\item It looks at the current position (\texttt{u0}).
+		\item It asks "Which way is downhill?" (The \textbf{Gradient}).
+		\item It takes a step in that direction.
+		\item It checks if it hit any walls (The \textbf{Constraints}).
+		\item It repeats until it reaches the bottom.
+	\end{enumerate}
+	
+	\subsection{3. How this Code calculates the Gradient}
+	Most beginners let MATLAB estimate the gradient automatically. However, this code computes it manually for precision and speed.
+	\begin{itemize}
+		\item \textbf{Forward Pass:} The function \texttt{forward\_dynamics} calculates the states $x$ and $y$ from $t=0$ to $T$.
+		\item \textbf{Backward Pass:} The function \texttt{objective\_with\_grad} then runs a loop \textbf{backwards} (from $N$ down to 1). It calculates \texttt{lambda\_x} and \texttt{lambda\_y}. These are the "co-states" or "adjoint variables" from the theory.
+		\item \textbf{The Gradient ($g$):} The gradient $g(k)$ tells the solver how much the Cost $J$ will change if we wiggle the control $u(k)$. It is calculated using the formula derived from the Hamiltonian:
+		\[
+		\nabla_u H = \lambda_x + \lambda_y \frac{u}{\sqrt{1+u^2}}
+		\]
+	\end{itemize}
+	
+	\subsection{4. The Constraints}
+	The function \texttt{final\_constraints} enforces the rules of the problem:
+	\begin{itemize}
+		\item \texttt{ceq = [x(end) - 0; y(end) - L]}
+		\item This implies two rules:
+		\begin{enumerate}
+			\item The final height \texttt{x(end)} must be exactly 0.
+			\item The final total length \texttt{y(end)} must be exactly \texttt{L}.
+		\end{enumerate}
+	\end{itemize}
+	
+\end{document}

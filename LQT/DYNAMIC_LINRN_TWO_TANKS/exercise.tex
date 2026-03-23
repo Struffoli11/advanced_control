@@ -1,0 +1,247 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{subcaption}
+
+% Geometry settings
+\geometry{margin=1in}
+
+% Colors for code highlighting
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+% MATLAB Code Style
+\lstdefinestyle{mystyle}{
+	backgroundcolor=\color{backcolour},   
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{blue},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\footnotesize,
+	breakatwhitespace=false,         
+	breaklines=true,                 
+	captionpos=b,                    
+	keepspaces=true,                 
+	numbers=left,                    
+	numbersep=5pt,                  
+	showspaces=false,                
+	showstringspaces=false,
+	showtabs=false,                  
+	tabsize=2,
+	language=Matlab
+}
+
+\lstset{style=mystyle}
+
+\title{Exercise: Dynamic Linearization on Two-Tank System}
+\author{Class Notes \& Solutions}
+\date{December 18th}
+
+\begin{document}
+	
+	\maketitle
+	
+	\section{Problem Statement}
+	
+	We analyze a coupled two-tank system where fluid flows from the first tank to the second. The system is subject to a constant disturbance (leakage or inflow) in the second tank. The objective is to control the fluid level of the second tank, $h_2$, to track a reference signal $\tilde{h}_2(t)$.
+	
+	\subsection{System Dynamics}
+	The system dynamics are governed by mass balance and Torricelli's law. From the problem description:
+	\begin{align}
+		A_1 \dot{h}_1 &= u - \frac{1}{r}\sqrt{\rho g h_1} \\
+		A_2 \dot{h}_2 &= \frac{1}{r}\sqrt{\rho g h_1} - \frac{1}{r}\sqrt{\rho g h_2} + d
+	\end{align}
+	where:
+	\begin{itemize}
+		\item $h_1, h_2$: Fluid levels in Tank 1 and Tank 2.
+		\item $u$: Volumetric inflow to Tank 1 (Control Input).
+		\item $d$: Constant disturbance on Tank 2 ($d=1$).
+		\item Parameters: $A_1=1$, $A_2=1.5$, $r=1$, $\rho=1$, $g=9.81$.
+	\end{itemize}
+	
+	\subsection{Control Objective}
+	Design an optimal control strategy to track a step reference for $h_2$:
+	\begin{equation}
+		\tilde{h}_2(t) = \begin{cases} 2 & 0 \le t \le 10 \\ 1 & t > 10 \end{cases}
+	\end{equation}
+	Because the operating point changes significantly (from $h_2=2$ to $h_2=1$), we employ Dynamic Linearization, re-calculating the model and controller whenever the state deviates from the current linearization point.
+	
+	\section{Analysis \& Control Design}
+	
+	\subsection{Equilibrium Analysis}
+	We derive the relationship between the target level $\bar{h}_2$ and the required equilibrium state $\bar{h}_1$ and input $\bar{u}$ by setting derivatives to zero.
+	
+	1.  **From the second tank equation:**
+	\begin{equation}
+		0 = \frac{1}{r}\sqrt{\rho g \bar{h}_1} - \frac{1}{r}\sqrt{\rho g \bar{h}_2} + d \implies \sqrt{\rho g \bar{h}_1} = \sqrt{\rho g \bar{h}_2} - r d
+	\end{equation}
+	\begin{equation}
+		\bar{h}_1 = \frac{1}{\rho g} (\sqrt{\rho g \bar{h}_2} - r d)^2
+	\end{equation}
+	2.  **From the first tank equation:**
+	\begin{equation}
+		\bar{u} = \frac{1}{r}\sqrt{\rho g \bar{h}_1}
+	\end{equation}
+	
+	\subsection{Dynamic Linearization}
+	The non-linear system $\dot{x} = f(x,u)$ is linearized around a moving operating point $(\bar{x}, \bar{u})$.
+	Defining deviations $\delta x = x - \bar{x}$ and $\delta u = u - \bar{u}$, the approximate dynamics are:
+	\begin{equation}
+		\delta \dot{x} = F \delta x + G \delta u + d_r
+	\end{equation}
+	where $d_r$ is the residual/affine term accounting for the fact that the expansion point might not be a perfect equilibrium or to handle the non-linear offset:
+	\begin{equation}
+		d_r = f(\bar{x}, \bar{u})
+	\end{equation}
+	In the provided code, $d_r$ accounts for the specific structure of the tanks equations evaluated at the current point.
+	
+	\subsubsection{Jacobian Matrices}
+	Derived in the notes and implemented in MATLAB:
+	\begin{equation}
+		F = \begin{bmatrix} 
+			-\frac{\rho g}{2 A_1 r \sqrt{\rho g \bar{h}_1}} & 0 \\
+			\frac{\rho g}{2 A_2 r \sqrt{\rho g \bar{h}_1}} & -\frac{\rho g}{2 A_2 r \sqrt{\rho g \bar{h}_2}}
+		\end{bmatrix}, \quad
+		G = \begin{bmatrix} \frac{1}{A_1} \\ 0 \end{bmatrix}
+	\end{equation}
+	
+	\subsection{Optimal Control Law}
+	The cost function penalizes the error $\delta \tilde{x}$ and control effort $\delta \tilde{u}$. The optimal control law is:
+	\begin{equation}
+		u^* = \bar{u} - R^{-1} G^T (P \delta x + b)
+	\end{equation}
+	where:
+	\begin{itemize}
+		\item $P$ is the solution to the Algebraic Riccati Equation (re-computed online).
+		\item $b$ is the feedforward vector compensating for the affine term $d_r$ and reference tracking:
+		\begin{equation}
+			b = (F - G R^{-1} G^T P)^{-T} (-P d_r + Q \delta \tilde{x} - P G \delta \tilde{u})
+		\end{equation}
+	\end{itemize}
+	
+	\section{MATLAB Implementation}
+	
+	The solution uses two files: a setup script and a controller function called by Simulink.
+	
+	\subsection{Setup Script (\texttt{tanks\_start\_2.m})}
+	This script initializes parameters, computes the two main equilibrium points (Up/Down), and sets up the initial linearization.
+	
+	\begin{lstlisting}[caption={Initialization and Equilibrium Calculation}]
+		% ... (Parameters A1, A2, r, rho, g, d defined) ...
+		
+		% Step 2: Compute Equilibrium Points
+		% Target: h2 = 2
+		h2up = 2;
+		h1up = (sqrt(rho*g*h2up)-r*d)^2/(rho*g);
+		utildeup = sqrt(rho*g*h1up)/r;
+		
+		% Target: h2 = 1
+		h2down = 1;
+		h1down = (sqrt(rho*g*h2down)-r*d)^2/(rho*g);
+		utildedown = sqrt(rho*g*h1down)/r;
+		
+		% Step 3: Weights
+		R = 0.84;
+		Q = diag([0 30]); % Weight only on h2
+		
+		% Step 4: Initial Linearization Matrices (F, G, H)
+		% ... (Jacobian formulas implemented here) ...
+		
+		% Step 6: Simulate
+		SimOut = sim("Modello_old.slx");
+	\end{lstlisting}
+	
+	\subsection{Controller Function (\texttt{controller.m})}
+	This function implements the \textbf{Dynamic Linearization} logic. It checks if the state $x$ has drifted too far from the linearization point $x_{lin}$ ($> 5\%$). If so, it updates the model.
+	
+	\begin{lstlisting}[caption={Online Re-linearization Logic}]
+		function out = controller(in)
+		
+		global rho g A1 A2 r
+		global f xlin ulin soglia P F G R Rinv Q H L d d_r
+		
+		% Inputs from Simulink
+		x = [in(1); in(2)];      % Current State
+		x2tilde = in(3);         % Target h2
+		utilde = in(4);          % Target u
+		u_c = in(5);             % Current control input
+		
+		% --- DYNAMIC LINEARIZATION CHECK ---
+		if(norm(x - xlin)) > soglia * norm(xlin)
+		
+		% 1. Update Linearization Point
+		xlin = x;
+		ulin = u_c;
+		
+		% 2. Re-compute Jacobians F and G at new x
+		F = [ -((rho*g)/(2*A1*r*sqrt(rho*g*x(1)))),  0; ...
+		((rho*g)/(2*A2*r*sqrt(rho*g*x(1)))), -((rho*g)/(2*A2*r*sqrt(rho*g*x(2)))) ];
+		
+		% 3. Compute Affine/Residual Term d_r
+		% Represents f(x_lin, u_lin)
+		d_r = [(u_c/A1 - (sqrt(rho*g*x(1))/(r*A1))); 
+		((sqrt(rho*g*x(1))/(r*A2)) - (sqrt(rho*g*x(2))/(r*A2))) + d/A2];
+		
+		% 4. Re-solve Riccati Equation
+		P = are(F, G*Rinv*G', Q);
+		end 
+		
+		% --- CONTROL CALCULATION ---
+		% Compute deviations
+		deltax = x - xlin;
+		deltaxtilde = [0; x2tilde] - xlin; 
+		deltautilde = utilde - ulin;
+		
+		% Compute Feedforward vector b
+		b = inv((F - G*Rinv*G'*P)')*(-P*d_r + Q*deltaxtilde - P*G*deltautilde);
+		
+		% Final Control Law
+		out = utilde - Rinv*G'*(P*deltax + b);
+		end
+	\end{lstlisting}
+	
+	\section{Simulink Model}
+	
+	\subsection{Top-Level View}
+	The model connects the reference generator, the MATLAB-based controller, and the non-linear plant system.
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.9\textwidth]{Model_outer_view.png}
+		\caption{Closed-loop system architecture.}
+		\label{fig:outer}
+	\end{figure}
+	
+	\subsection{Subsystems}
+	
+	\subsubsection{Reference Generator}
+	Generates the step signal switching from $2$m to $1$m.
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.7\textwidth]{Model_reference.png}
+		\caption{Reference signal generation.}
+	\end{figure}
+	
+	\subsubsection{Controller Block}
+	Wraps the \texttt{controller.m} function. It uses a Memory block (not shown inside but implied in feedback loops) to pass the previous control effort $u$ back to the function for linearization.
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{Model_Controller.png}
+		\caption{Interpreted MATLAB Function block acting as the adaptive controller.}
+	\end{figure}
+	
+	\subsubsection{System Dynamics}
+	Implements the full non-linear differential equations using square roots and gains.
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{Model_System.png}
+		\caption{Non-linear implementation of the two-tank dynamics.}
+	\end{figure}
+	
+\end{document}

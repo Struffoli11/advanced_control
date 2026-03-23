@@ -1,0 +1,262 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{subcaption}
+
+% Geometry settings
+\geometry{margin=1in}
+
+% Colors for code highlighting
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+% MATLAB Code Style
+\lstdefinestyle{mystyle}{
+	backgroundcolor=\color{backcolour},   
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{blue},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\footnotesize,
+	breakatwhitespace=false,         
+	breaklines=true,                 
+	captionpos=b,                    
+	keepspaces=true,                 
+	numbers=left,                    
+	numbersep=5pt,                  
+	showspaces=false,                
+	showstringspaces=false,
+	showtabs=false,                  
+	tabsize=2,
+	language=Matlab
+}
+
+\lstset{style=mystyle}
+
+\title{Advanced Control: Exercise December 2nd, 2025 - Linear Quadratic Tracking with Finite Horizon}
+\author{Class Notes - A.P.}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\section{Problem Formulation}
+	
+	We analyze a mechanical system where the objective is to control the position of a mass to track a specific reference trajectory $\tilde{y}(t)$. The goal is to design an optimal control strategy that over a $10 s$ time period, enable the tracking a given reference signal.
+	
+	\subsection{System Dynamics}
+	The system is modeled as a fourth-order linear system (likely a two-mass-spring damper system) with the following state-space matrices:
+	\begin{align}
+		\dot{x} &= Fx + Gu \\
+		y &= Hx
+	\end{align}
+	\begin{equation}
+		F = \begin{bmatrix} 
+			0 & 1 & 0 & 0 \\ 
+			-\frac{k}{m} & 0 & \frac{k}{m} & 0 \\ 
+			0 & 0 & 0 & 1 \\ 
+			\frac{k}{m} & 0 & -\frac{k}{m} & 0 
+		\end{bmatrix}, \quad
+		G = \begin{bmatrix} 0 \\ 1/m \\ 0 \\ 0 \end{bmatrix}, \quad
+		H = \begin{bmatrix} 0 \\ 0 \\ 1 \\ 0 \end{bmatrix}
+	\end{equation}
+	Parameters derived from code: Mass $m=2$, Stiffness $k=500$.
+	The output $y$ corresponds to the third state variable ($x_3$).
+	
+	\subsection{Optimization Objective}
+	We seek to minimize the finite horizon cost function ($T=10$s):
+	\begin{equation}
+		J = \frac{1}{2} (x(T) - \tilde{x}(T))^T S (x(T) - \tilde{x}(T)) + \frac{1}{2} \int_0^T \left[ (x - \tilde{x})^T Q (x - \tilde{x}) + u^T R u \right] dt
+	\end{equation}
+	
+	\textbf{Reference Trajectory $\tilde{y}(t)$:}
+	The desired output is defined as a ramp that saturates at $t=5$:
+	\begin{equation}
+		\tilde{y}(t) = \begin{cases} t & 0 \le t \le 5 \\ 5 & 5 < t \le 10 \end{cases}
+	\end{equation}
+	
+	\textbf{Weighting Matrices:}
+	\begin{itemize}
+		\item $R = 0.001$: Low control penalty.
+		\item $Q = \text{diag}([1, 1, 10^8, 10^3])$: Extremely high penalty on the tracking error of $x_3$ ($10^8$) to ensure precise tracking.
+		\item $S = Q$: The terminal cost weights are identical to the running cost.
+	\end{itemize}
+	
+	\section{MATLAB Implementation}
+	
+	The following script performs the optimal control design by solving the differential Riccati equation and the feedforward auxiliary equation backward in time.
+	
+	\begin{lstlisting}[caption={MATLAB Solution (esercizio\_2\_12.m)}]
+		clear all; close all; clc;
+		
+		%% --- 1. Simulation Parameters ---
+		T = 10;           % Simulation horizon (seconds)
+		tstep = 0.0001;   % Integration time step
+		
+		%% --- 2. System Definition ---
+		m = 2;    % Mass
+		k = 500;  % Stiffness
+		
+		% State Matrix F (4x4)
+		F = [0 1 0 0; 
+		-k/m 0 k/m 0; 
+		0 0 0 1; 
+		k/m 0 -k/m 0];
+		
+		% Input Matrix G (Input applied to first mass)
+		G = [0 ; 1/m; 0; 0];
+		
+		% Output Matrix H (Output is position of second mass)
+		H = [0; 0; 1; 0];
+		
+		%% --- 3. Reference Signal Generation ---
+		% Generate the reference vector y_tilde discretely for use in simulation
+		c = 1;
+		for i = 0:tstep:10
+		if(i <= 5)
+		y_tilde(c) = i; % Ramp phase
+		else 
+		y_tilde(c) = 5; % Saturation phase
+		end
+		c = c + 1;
+		end
+		
+		%% --- 4. LQR Weights Setup ---
+		R = 0.001;          % Small R -> Cheap control / High gain
+		Rinv = inv(R);
+		
+		% Q Matrix: Heavy penalty (1e8) on x3 to force tracking
+		Q = diag([1, 1, 1e8, 1e3]); 
+		
+		% S Matrix: Terminal cost (Same as Q)
+		S = diag([1, 1, 1e8, 1e3]); 
+		
+		% L Matrix: Maps output reference y to state reference x
+		% x_tilde = L * y_tilde
+		L = H * inv(H'*H); 
+		
+		%% --- 5. Backward Calculation 1: Riccati Equation ---
+		P_0 = S; % Boundary condition P(T) = S
+		
+		% Run Simulink model to solve -P_dot = PF + F'P - P*G*inv(R)*G'P + Q
+		P = sim("Riccati_P");
+		
+		% Flip P(t) to run forward (0 -> T)
+		P.P.signals.values = flip(P.P.signals.values, 3);
+		
+		%% --- 6. Backward Calculation 2: Feedforward Vector b(t) ---
+		% Define desired state at terminal time T
+		% Since y(T)=5, and x3=y, x_tilde(T) = [0; 0; 5; 0] (assuming others 0)
+		x_tildeT = [0; 0; 5; 0];
+		
+		% Boundary condition for b(t): b(T) = -S * x_tilde(T)
+		b_0 = -S * x_tildeT;
+		
+		% Run Simulink model to solve -b_dot = (F - G*K)'*b - Q*x_tilde
+		b = sim("b_simulink");
+		
+		% Flip b(t) to run forward (0 -> T)
+		b.b.signals.values = flip(b.b.signals.values, 3);
+		
+		%% --- 7. Forward Simulation ---
+		% Initial Conditions for the plant
+		x_10 = 0; x_20 = 0; x_30 = 0; x_40 = 0;
+		
+		% Prepare reference signal for Signal Editor block in Simulink
+		t_s = 0:tstep:10;
+		ds = timeseries(y_tilde, t_s);
+		
+		% Run the closed-loop tracking simulation
+		sim("tracking.slx");
+	\end{lstlisting}
+	
+	\newpage
+	\section{Simulink Implementation Details}
+	
+	The solution involves three simulink models. Below are the diagrams corresponding to each stage of the solution.
+	
+	\subsection{Reference Signal Generation}
+	The reference signal is created using a Signal Editor block. It generates the ramp-and-hold profile defined in the MATLAB script.
+	
+	\begin{figure}[H]
+		\centering
+		\begin{subfigure}[b]{0.45\textwidth}
+			\includegraphics[width=\textwidth]{signals_simulink_signal_editor_block.png}
+			\caption{Signal Editor Block}
+		\end{subfigure}
+		\hfill
+		\begin{subfigure}[b]{0.45\textwidth}
+			\includegraphics[width=\textwidth]{signals_simulink.png}
+			\caption{Reference Signal Waveform}
+		\end{subfigure}
+		\caption{Generation of the reference trajectory $\tilde{y}(t)$.}
+	\end{figure}
+	
+	\subsection{Differential Equation Solvers (Backward)}
+	
+	\subsubsection{Matrix Riccati Equation}
+	The \texttt{Riccati\_P} model solves the non-linear matrix differential equation for $P(t)$. The integration is performed backward from the final condition $S$.
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{Riccati_P.png}
+		\caption{Simulink model \texttt{Riccati\_P} for solving the DRE.}
+		\label{fig:riccati_p}
+	\end{figure}
+	
+	\subsubsection{Feedforward Vector Equation}
+	The \texttt{b\_simulink} model solves the linear vector differential equation for $b(t)$, which accounts for the tracking error forcing term.
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{b_simulink.png}
+		\caption{Simulink model \texttt{b\_simulink} for solving $\dot{b}(t)$.}
+		\label{fig:b_sim}
+	\end{figure}
+	
+	\newpage
+	\subsection{Closed-Loop Tracking Simulation}
+	
+	\subsubsection{Overview}
+	The \texttt{tracking.slx} model combines the computed gains and the plant dynamics to verify the performance.
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.9\textwidth]{tracking_outer_view.png}
+		\caption{Top-level view of the tracking simulation. Inputs are the reference signal (from Signal Editor) and the pre-computed time-varying gains.}
+		\label{fig:tracking_outer}
+	\end{figure}
+	
+	\subsubsection{Controller Subsystem}
+	The controller implements the affine control law $u(t) = -K_{fb}(t)x(t) - K_{ff}(t)$.
+	\begin{itemize}
+		\item \textbf{Feedback:} $K_{fb} x = (R^{-1} G^T P) x$
+		\item \textbf{Feedforward:} $K_{ff} = R^{-1} G^T b$
+	\end{itemize}
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{tracking_controller.png}
+		\caption{Internal structure of the Tracking Controller block. Note the summation of the feedback term (upper path) and feedforward term (lower path).}
+		\label{fig:tracking_ctrl}
+	\end{figure}
+	
+	\subsubsection{Plant Subsystem}
+	The plant represents the physical system dynamics $\dot{x} = Fx + Gu$.
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{tracking_system.png}
+		\caption{State-space implementation of the 4th-order system.}
+		\label{fig:tracking_sys}
+	\end{figure}
+	
+\end{document}

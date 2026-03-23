@@ -1,0 +1,294 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+
+% Geometry settings
+\geometry{margin=1in}
+
+% Colors for code highlighting
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+% MATLAB Code Style
+\lstdefinestyle{mystyle}{
+	backgroundcolor=\color{backcolour},   
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{magenta},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\footnotesize,
+	breakatwhitespace=false,         
+	breaklines=true,                 
+	captionpos=b,                    
+	keepspaces=true,                 
+	numbers=left,                    
+	numbersep=5pt,                  
+	showspaces=false,                
+	showstringspaces=false,
+	showtabs=false,                  
+	tabsize=2,
+	language=Matlab
+}
+
+\lstset{style=mystyle}
+
+\title{Advanced Control: Exercise November 6th, 2025: Nonlinear Two-Tank System}
+\author{Class Notes - A.P.}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\section{Problem Description}
+	
+	Suppose we have a system with a double tank configuration.
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.7\linewidth]{Two-tank-interacting-system}
+		\caption{Two-Tank system}
+		\label{fig:two-tank-interacting-system}
+	\end{figure}
+	
+	
+	The parameters are defined as follows:
+	\begin{itemize}
+		\item $A_1 = 1 \, \text{m}^2$: Area of Tank 1
+		\item $A_2 = 1.5 \, \text{m}^2$: Area of Tank 2
+		\item $r = 1$: Hydraulic resistance
+		\item $\rho = 1$: Density
+		\item $d = 1$: Disturbance flow (or secondary input)
+		\item $h_1, h_2$: Fluid levels in Tank 1 and Tank 2
+		\item $u = q_{in}$: Input flow rate
+	\end{itemize}
+	
+	\subsection{System Dynamics}
+	The volume of fluid is $V_1 = A_1 h_1$. The rate of change of level is given by mass balance:
+	\begin{equation}
+		\dot{h}_1 = \frac{\dot{V}_1}{A_1} = \frac{-q_1}{A_1} + u
+	\end{equation}
+	The flow $q_1$ through the resistance is nonlinear, modeled as $q_1 = \frac{1}{r} \sqrt{\rho g h_1}$.
+	The coupled differential equations for the system are:
+	\begin{equation}
+		\begin{cases}
+			A_1 \dot{h}_1 = u - \frac{1}{r} \sqrt{\rho g h_1} \\
+			A_2 \dot{h}_2 = \frac{1}{r} \sqrt{\rho g h_1} - \frac{1}{r} \sqrt{\rho g h_2} + d
+		\end{cases}
+	\end{equation}
+	
+	\section{Equilibrium Analysis}
+	
+	\textbf{Goal:} We want to maintain the level of the second tank at $h_2 = 2 \, \text{m}$.
+	We calculate the equilibrium point $(\bar{h}_1, \bar{h}_2, \bar{u})$ by setting derivatives to zero ($\dot{h}_1 = 0, \dot{h}_2 = 0$).
+	
+	\begin{enumerate}
+		\item From the first equation:
+		\[
+		0 = \bar{u} - \frac{1}{r} \sqrt{\rho g \bar{h}_1} \implies \bar{u} = \frac{1}{r} \sqrt{\rho g \bar{h}_1}
+		\]
+		\item From the second equation:
+		\[
+		0 = \frac{1}{r} \sqrt{\rho g \bar{h}_1} - \frac{1}{r} \sqrt{\rho g \bar{h}_2} + d
+		\]
+		Substituting $\bar{u}$ into the second equation isn't necessary directly, but we solve for $\sqrt{\rho g \bar{h}_1}$:
+		\[
+		\frac{1}{r} \sqrt{\rho g \bar{h}_1} = \frac{1}{r} \sqrt{\rho g \bar{h}_2} - d
+		\]
+		Solving for $\bar{h}_1$:
+		\[
+		\sqrt{\rho g \bar{h}_1} = \sqrt{\rho g \bar{h}_2} - rd
+		\]
+		\begin{equation}
+			\bar{h}_1 = \frac{1}{\rho g} \left( \sqrt{\rho g \bar{h}_2} - rd \right)^2
+		\end{equation}
+	\end{enumerate}
+	
+	Given the target $\bar{h}_2 = 2$, we can compute $\bar{h}_1$ and the required equilibrium input $\bar{u}$:
+	\begin{equation}
+		\bar{u} = \frac{1}{r} \sqrt{\rho g \bar{h}_1}
+	\end{equation}
+	
+	\section{Linearization}
+	
+	We linearize the system around the equilibrium point $(\bar{h}_1, \bar{h}_2, \bar{u})$. We define deviations $\delta x = x - \bar{x}$ and $\delta u = u - \bar{u}$.
+	The linearized dynamics are:
+	\begin{equation}
+		\delta \dot{x} = F \delta x + G \delta u
+	\end{equation}
+	where $x = \begin{bmatrix} h_1 \\ h_2 \end{bmatrix}$.
+	
+	\subsection{Jacobian Matrices Calculation}
+	The Jacobian matrix $F = \frac{\partial f}{\partial x}\Big|_{\bar{x}, \bar{u}}$ is calculated as:
+	\begin{equation}
+		F = \begin{bmatrix}
+			\frac{\partial \dot{h}_1}{\partial h_1} & \frac{\partial \dot{h}_1}{\partial h_2} \\
+			\frac{\partial \dot{h}_2}{\partial h_1} & \frac{\partial \dot{h}_2}{\partial h_2}
+		\end{bmatrix} =
+		\begin{bmatrix}
+			-\frac{\rho g}{2 A_1 r \sqrt{\rho g \bar{h}_1}} & 0 \\
+			\frac{\rho g}{2 A_2 r \sqrt{\rho g \bar{h}_1}} & -\frac{\rho g}{2 A_2 r \sqrt{\rho g \bar{h}_2}}
+		\end{bmatrix}
+	\end{equation}
+	
+	The input matrix $G = \frac{\partial f}{\partial u}\Big|_{\bar{x}, \bar{u}}$ is:
+	\begin{equation}
+		G = \begin{bmatrix}
+			\frac{1}{A_1} \\ 0
+		\end{bmatrix}
+	\end{equation}
+	
+	\section{LQR Controller Design}
+	
+	We define a cost function for the linearized system on an infinite horizon:
+	\begin{equation}
+		J = \int_0^\infty (\delta x^T Q \delta x + \delta u^T R \delta u) \, dt
+	\end{equation}
+	
+	\subsection{Choice of Weights}
+	\begin{itemize}
+		\item Since we have a strict constraint on $\bar{h}_2 = 2$, the weight on $x_2$ (the deviation $\delta h_2$) is the most important.
+		\[
+		Q = \begin{bmatrix} q_{11} & 0 \\ 0 & q_{22} \end{bmatrix} \quad \text{with } q_{22} \gg q_{11}
+		\]
+		\item $R$ must be sufficiently small (implying large control authority $R^{-1}$ is allowed).
+	\end{itemize}
+	
+	The optimal control law is $\delta u = -K \delta x$, where $K = R^{-1}G^T P$ and $P$ is the solution to the Algebraic Riccati Equation (ARE).
+	Finally, the actual control signal applied to the nonlinear system is:
+	\begin{equation}
+		u(t) = \bar{u} - K(x(t) - \bar{x})
+	\end{equation}
+	
+	\section{MATLAB Solution}
+	
+	The following code implements the calculation of the equilibrium, linearization, and LQR design.
+	
+	\begin{lstlisting}[caption={Linearization and LQR Design for Two Tanks}]
+		clear all; clc; close all;
+		
+		%% 1. Parameters Definition
+		T = 50;
+		tstep = 0.01;
+		
+		A1 = 1;     % Area tank 1
+		A2 = 1.5;   % Area tank 2
+		r = 1;      % Resistance
+		rho = 1;    % Density
+		g = 9.8;    % Gravity
+		d = 1;      % Disturbance flow
+		
+		%% 2. Equilibrium Point Calculation
+		% Goal: Maintain h2 at 2 meters
+		x2r = 2; 
+		
+		% Calculate h1 equilibrium based on mass balance equation derived
+		x1r = (sqrt(rho*g*x2r) - r*d)^2 / (rho*g);
+		
+		% Calculate equilibrium input u_bar
+		u_eq = sqrt(rho*g*x1r) / r;
+		
+		% Equilibrium state vector
+		x_eq = [x1r; x2r];
+		
+		%% 3. Linearization (Jacobian Matrices)
+		% Matrix F (System Matrix A_cl in linear theory)
+		% Computed using partial derivatives of the nonlinear dynamics
+		F = [-(rho*g)/(2*A1*r*sqrt(rho*g*x1r)), 0; 
+		(rho*g)/(2*A2*r*sqrt(rho*g*x2r)), -(rho*g)/(2*A2*r*sqrt(rho*g*x2r))];
+		
+		% Matrix G (Input Matrix B in linear theory)
+		G = [1/A1; 0];
+		
+		%% 4. LQR Design
+		% Q Matrix: Heavy penalty on x2 deviation (q22 = 10000) because
+		% controlling the level of the second tank is the primary objective.
+		Q = diag([1, 10000]); 
+		
+		% R Matrix: Small penalty on control effort allows for aggressive control actions.
+		R = 0.01; 
+		Rinv = inv(R);
+		
+		% Solve Algebraic Riccati Equation (ARE)
+		% P satisfies: F'P + PF - P*G*Rinv*G'*P + Q = 0
+		P = are(F, G*Rinv*G', Q);
+		
+		% Compute Optimal Gain K
+		K = Rinv * G' * P;
+		
+		% Check Closed-Loop Stability
+		Acl = F - G*K; % Note: Standard form is A - BK (here +GK if u = -Kx is assumed in derivation sign)
+		% In LQR derivation u = -Kx, so dynamics are dx = (F - GK)x
+		eig_Acl = eig(Acl);
+		
+		%% 5. Display Results
+		disp('Matrix P = '); disp(P);
+		disp('Optimal Gain K = '); disp(K);
+		disp('Closed-loop Eigenvalues = '); disp(eig_Acl.');
+	\end{lstlisting}
+	
+	\section{Simulink Implementation}
+	
+	This section explains the Simulink model that solves the problem given in Section 1.
+	The following is the top view of the Simulink model:
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.7\linewidth]{tanks_simulink_outer_view}
+		\caption{Simulink model Top View}
+		\label{fig:tankssimulinkouterview}
+	\end{figure}
+	
+	The model comprises two subsystems, one that implements the optimal control action, and one that implements the system equations (nonlinear).
+	
+	\subsection{Controller}
+	
+	This subsystem simply computes the optimal control $\delta u^\star$
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.7\linewidth]{tanks_simulink_control}
+		\caption{Controller Subsystem}
+		\label{fig:tankssimulinkcontrol}
+	\end{figure}
+	
+	\subsection{Tanks}
+	To validate the system dynamics and the calculated equilibrium point, the non-linear equations derived in Section 1 were implemented in this sub-block. Figure \ref{fig:tanks_simulink} shows the block diagram representing the coupled two-tank system.
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=1.0\textwidth]{tanks_simulink.png}
+		\caption{Simulink model of the non-linear two-tank system.}
+		\label{fig:tanks_simulink}
+	\end{figure}
+	
+	The model structure directly corresponds to the state-space equations:
+	\begin{equation}
+		\dot{h}_1 = \frac{1}{A_1} \left( u - \frac{1}{r}\sqrt{\rho g h_1} \right), \quad \dot{h}_2 = \frac{1}{A_2} \left( \frac{1}{r}\sqrt{\rho g h_1} - \frac{1}{r}\sqrt{\rho g h_2} + d \right)
+	\end{equation}
+	
+	\subsection{Block Description}
+	\begin{itemize}
+		\item \textbf{Integrators ($\frac{1}{s}$):} The model uses two integrators. The upper integrator computes the level of the first tank ($h_1$), and the lower integrator computes the level of the second tank ($h_2$).
+		
+		\item \textbf{Non-linear Terms ($\sqrt{u}$):} The \texttt{Sqrt} blocks implement the square root dependence of the flow on the water height ($\sqrt{h}$), which is characteristic of Torricelli's law.
+		
+		\item \textbf{Coupling:} The system is physically coupled. In the diagram, the calculated outflow of Tank 1 (the signal after the top square root block) is tapped and fed as a positive input into the sum block of Tank 2. This represents the water flowing from the first tank into the second.
+		
+		\item \textbf{Inputs:}
+		\begin{itemize}
+			\item The block labeled \textbf{u} (top left) represents the control input flow rate.
+			\item The block labeled \textbf{d} (bottom left) represents the disturbance flow entering the second tank.
+		\end{itemize}
+		
+		\item \textbf{Gains:} The triangular gain blocks encapsulate the system coefficients, such as the area reciprocals ($1/A_1$, $1/A_2$) and the discharge coefficients ($1/r \sqrt{\rho g}$).
+	\end{itemize}
+	
+	This open-loop configuration allows for the verification of the equilibrium point calculated in Section 2. By setting $u$ and $d$ to their calculated equilibrium values, the scope should show constant levels at $\bar{h}_1$ and $\bar{h}_2$.
+\end{document}

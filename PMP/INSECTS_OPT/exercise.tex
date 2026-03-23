@@ -1,0 +1,391 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+
+% Geometry settings
+\geometry{margin=1in}
+
+% Colors for code highlighting
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+% MATLAB Code Style
+\lstdefinestyle{mystyle}{
+	backgroundcolor=\color{backcolour},   
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{magenta},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\footnotesize,
+	breakatwhitespace=false,         
+	breaklines=true,                 
+	captionpos=b,                    
+	keepspaces=true,                 
+	numbers=left,                    
+	numbersep=5pt,                  
+	showspaces=false,                
+	showstringspaces=false,
+	showtabs=false,                  
+	tabsize=2,
+	language=Matlab
+}
+
+\lstset{style=mystyle}
+
+\title{Advanced Control: Exercise October 7th, 2025 - Insects as Optimizers}
+\author{Class Notes - A.P.}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\section{Problem Definition}
+	
+	\textbf{Example 3: Insects as Optimizers}\\
+	Consider a population which consists of two groups: \textbf{workers} ($w$) and \textbf{reproductives} ($q$). The colony should aim at maximizing the number of reproductives at the end of each year.
+	
+	Let $w(t)$ and $q(t)$ denote, respectively, the worker and reproductive population levels in the colony. At any time $t$, where $0 \le t \le T$, the colony can devote a fraction $u(t)$ of its effort to enlarging the worker force and the remaining fraction $1 - u(t)$ to producing reproductives.
+	
+	Accordingly, we can study the following model:
+	\begin{align}
+		\dot{w} &= b u w - \mu w \\
+		\dot{q} &= c (1 - u) w
+	\end{align}
+	Where:
+	\begin{itemize}
+		\item $b, c$: Resources conversion efficiency of workers / reproductives.
+		\item $\mu$: Mortality rate (negligible for reproductives).
+	\end{itemize}
+	
+	\subsection{Optimization Problem}
+	The problem of the colony is to maximize:
+	\begin{equation}
+		J = q(T)
+	\end{equation}
+	Subject to:
+	\begin{equation}
+		x(0) = \begin{bmatrix} w(0) \\ q(0) \end{bmatrix} = \begin{bmatrix} 1 \\ 0 \end{bmatrix}, \quad 0 \le u(t) \le 1
+	\end{equation}
+	In compact vector form:
+	\[
+	\dot{x} = \begin{bmatrix} \dot{w} \\ \dot{q} \end{bmatrix} = f(x, u) = \begin{bmatrix} buw - \mu w \\ c(1-u)w \end{bmatrix}
+	\]
+	
+	\section{Analytical Solution via PMP}
+	
+	We will apply the \textbf{Pontryagin Maximum Principle (PMP)} to this problem. First, we construct the Hamiltonian.
+	
+	\subsection{The Hamiltonian}
+	\begin{align}
+		H(x, u, \lambda) &= \lambda^T f(x, u) + l(x, u) \\
+		&= \lambda_1 (buw - \mu w) + \lambda_2 (c(1-u)w)
+	\end{align}
+	Here, $\lambda_1$ corresponds to the co-state for $w$, and $\lambda_2$ for $q$. We can rearrange terms to isolate the control input $u$:
+	\begin{equation}
+		H(x, u, \lambda) = (\lambda_1 b - c) w u + (c - \lambda_1 \mu)w
+	\end{equation}
+	
+	\subsection{Co-state (Adjoint) Equations}
+	\begin{align}
+		\dot{\lambda}_1 &= - \frac{\partial H}{\partial w} = - \lambda_1 (bu - \mu) - \lambda_2 c(1-u) \\
+		\dot{\lambda}_2 &= - \frac{\partial H}{\partial q} = 0
+	\end{align}
+	Boundary conditions at terminal time $T$ (since maximizing $q(T)$ implies a terminal cost $\phi(x(T)) = q(T)$):
+	\begin{align}
+		\lambda_1(T) &= \frac{\partial \phi}{\partial w} = 0 \\
+		\lambda_2(T) &= \frac{\partial \phi}{\partial q} = 1
+	\end{align}
+	From $\dot{\lambda}_2 = 0$ and $\lambda_2(T) = 1$, we deduce that $\lambda_2(t) = 1$ for all $t$.
+	
+	\subsection{Optimal Control Strategy}
+	We maximize $H$ with respect to $u(\cdot)$. Since $H$ is linear in $u$ (form $H = \sigma u + \text{terms independent of } u$):
+	\[
+	\max_{u \in [0,1]} H \implies u^*(t) \text{ depends on the sign of the switching function } \sigma = (\lambda_1 b - c)w
+	\]
+	Since $w \ge 0$, the sign depends on $(\lambda_1 b - c)$:
+	\[
+	u^* = \begin{cases} 
+		1 & \text{if } \lambda_1 b - c > 0 \iff \lambda_1 > c/b \\
+		0 & \text{if } \lambda_1 b - c < 0 \iff \lambda_1 < c/b
+	\end{cases}
+	\]
+	
+	\subsection{Backward Analysis}
+	To determine the optimal strategy $u^*(t)$, we move backward in time from $T$.
+	Near terminal time $T$, we have $\lambda_1(T) = 0$. Thus:
+	\[
+	\lambda_1(T) b - c = -c < 0 \implies u^*(T) = 0
+	\]
+	When $u^* = 0$, the co-state equation for $\lambda_1$ becomes:
+	\[
+	\dot{\lambda}_1 = - \frac{\partial H}{\partial w}\bigg|_{u=0} = -(-\lambda_1 \mu + c) = \lambda_1 \mu - c
+	\]
+	Solving this differential equation with boundary $\lambda_1(T) = 0$:
+	\begin{equation}
+		\lambda_1(t) = \frac{c}{\mu} \left( 1 - e^{\mu(t-T)} \right), \quad t \in [t_s, T]
+	\end{equation}
+	$\lambda_1(t)$ increases moving backward from $T$ (decreases forward in time). The switch happens at time $t_s$ when:
+	\[
+	\lambda_1(t_s) = \frac{c}{b}
+	\]
+	Past that point (for $t < t_s$), we have $\lambda_1 b - c > 0 \implies u^* = 1$.
+	The switching time $t_s$ is calculated as:
+	\begin{equation}
+		t_s = T + \frac{1}{\mu} \ln \left( 1 - \frac{\mu}{b} \right)
+	\end{equation}
+	\textbf{Conclusion:} The optimal solution is to produce only workers ($u=1$) for the first part of the season, and then beyond a critical time $t_s$, produce only reproductives ($u=0$).
+	
+	\newpage
+	\section{MATLAB Solution}
+	
+	The following code implements the analytical solution derived via PMP using the MATLAB Symbolic Toolbox. The solution is split into steps corresponding to the theoretical derivation.
+	
+	\subsection{Initialization and Problem Definition}
+	First, we clear the workspace and define the symbolic variables. We define the system dynamics $\dot{w}, \dot{q}$ and the Hamiltonian $H$. Note that $b$ represents the growth rate and $\mu$ the mortality rate.
+	
+	\begin{lstlisting}[caption={Symbolic setup and Hamiltonian definition}]
+		clear; clc; close all;
+		
+		syms w(t) q(t) lambda_w(t) lambda_q(t) u b c mu T;
+		
+		% System Dynamics
+		Dw = b*u*w - mu*w; % b => grow population rate
+		Dq = c*(1-u)*w;
+		
+		% Cost function
+		J = q(T);
+		
+		% Hamiltonian Definition
+		H = lambda_w*(b*u*w - mu*w) + lambda_q*c*(1-u)*w;
+	\end{lstlisting}
+	
+	\subsection{Adjoint Equations and Optimality Condition}
+	We calculate the co-state equations by differentiating the Hamiltonian with respect to the states ($-\frac{\partial H}{\partial x}$). We also establish the boundary conditions (transversality conditions) at time $T$. Finally, we determine the switching function by differentiating $H$ with respect to the control $u$.
+	
+	\begin{lstlisting}[caption={Co-states and Switching Function}]
+		% Co-state equations
+		Dlambda_w = -diff(H, w);
+		Dlambda_q = -diff(H, q);
+		
+		% Boundary conditions at T
+		lambda_w_T = lambda_w(T) == 0;
+		lambda_q_T = lambda_q(T) == 1;
+		
+		% Solution for lambda_q is constant
+		lambda_q(t) = 1;
+		
+		% Initial conditions for state
+		w0 = 1;
+		q0 = 0;
+		
+		% Gradient of H w.r.t control u
+		dH_du = diff(H, u);
+		
+		% Optimal control law: 0 <= u <= 1
+		% If dH/du > 0, u=1. If dH/du < 0, u=0.
+		u_opt = piecewise(dH_du > 0, 1, dH_du < 0, 0);
+	\end{lstlisting}
+	
+	\subsection{Phase 2: Solving Backward from Terminal Time}
+	Since we know the boundary condition at $T$ ($\lambda_w(T)=0$), we start by solving the ODE backwards in time. In this region, the control $u=0$.
+	
+	\begin{lstlisting}[caption={Solving for lambda\_w near T}]
+		% Adjoint equations are integrated backwards in time
+		% Dynamics when u=0
+		lambda_w_dot0 = diff(lambda_w, t) == mu*lambda_w - c; 
+		
+		cond = lambda_w_T;
+		
+		% Solve symbolic differential equations
+		lambda_w_sol = dsolve(lambda_w_dot0, cond);
+		disp('Lambda_w(t) for t < T (u=0)')
+		disp(lambda_w_sol)
+	\end{lstlisting}
+	
+	\subsection{Calculating the Switching Time}
+	We identify the time $t^*$ where the switching function crosses zero. This occurs when $\lambda_w(t^*) = c/b$. We solve this algebraic equation symbolically.
+	
+	\begin{lstlisting}[caption={Computing Switching Time t*}]
+		syms tstar
+		
+		% Expression for lambda_w in the final interval
+		lambda_w_star = (c/mu)*(1 - exp(mu*(tstar-T)));
+		
+		% Switching condition: dH/du = 0 => b*lambda_w - c = 0
+		eq = b*lambda_w_star - c == 0;
+		
+		% Solve for tstar
+		t_star_sol = solve(eq, tstar);
+		disp('Switching time t* :')
+		disp(t_star_sol)
+		
+		% Value of lambda_w at switching time (should be c/b)
+		lambda_w_star_val = c/b;
+		disp('Lambda_w(t) at t*:')
+		disp(lambda_w_star_val)
+	\end{lstlisting}
+	
+	\subsection{Phase 1: Solving for Initial Interval}
+	For $t < t^*$, the optimal control is $u=1$. We solve the differential equation for $\lambda_w$ in this interval, using the continuity condition $\lambda_w(t^*) = c/b$ as the boundary value.
+	
+	\begin{lstlisting}[caption={Solving for lambda\_w before switching}]
+		syms lambda_w1(t)
+		
+		% Dynamics when u=1
+		lambda_w_dot1 = diff(lambda_w1, t) == -(b-mu)*lambda_w1;
+		
+		% Continuity condition at t*
+		cond = lambda_w1(tstar) == subs(lambda_w_sol, t, t_star_sol);
+		
+		% Solve ODE
+		lambda_w_sol1 = dsolve(lambda_w_dot1, cond);
+		disp('Lambda_w(t) for t < t*:')
+		disp(lambda_w_sol1)
+		
+		% Define piecewise symbolic function for the whole time horizon
+		syms t t_star_val
+		lambda_w_fun(t) = piecewise(t < t_star_val, lambda_w_sol1, ...
+		t >= t_star_val, lambda_w_sol);
+	\end{lstlisting}
+	
+	\subsection{Numerical Substitution}
+	We define the numerical values for the parameters ($b, \mu, c, T$) and substitute them into the symbolic solutions to obtain numerical vectors for plotting.
+	
+	\begin{lstlisting}[caption={Numerical parameters and substitution}]
+		% Numerical parameters
+		b_val = 0.8; mu_val = 0.5; c_val = 0.5; T_val = 10;
+		
+		% Time vector definition
+		dt = 0.01;
+		tvec = 0:dt:T_val;
+		N = length(tvec);
+		lambda_w_vec = zeros(1, N);
+		
+		% Compute numerical switching time
+		t_star_num = double(subs(t_star_sol, [b, c, mu, T], ...
+		[b_val, c_val, mu_val, T_val]));
+		
+		% Substitute numerical constants into the symbolic solutions
+		lambdaw_sol0_num = subs(lambda_w_sol, [b, c, mu, T], ...
+		[b_val, c_val, mu_val, T_val]);
+		
+		lambdaw_sol1_num = subs(lambda_w_sol1, [b, c, mu, T, tstar, t_star_sol], ...
+		[b_val, c_val, mu_val, T_val, t_star_num, t_star_num]);
+		
+		% Populate vector based on time vs switching time
+		for i = 1:N
+		if tvec(i) < t_star_num
+		lambdaw_vec(i) = double(subs(lambdaw_sol1_num, t, tvec(i)));
+		else
+		lambdaw_vec(i) = double(subs(lambdaw_sol0_num, t, tvec(i)));
+		end
+		end
+	\end{lstlisting}
+	
+	\subsection{Control Computation and Plotting}
+	Finally, we construct the numerical control vector $u(t)$—setting it to 1 before $t^*$ and 0 after—and plot the results.
+	
+	\begin{lstlisting}[caption={Plotting results}]
+		%% --- Compute optimal control u(t) ---
+		u_vec = zeros(1, N);
+		for i = 1:N
+		if tvec(i) < t_star_num
+		u_vec(i) = 1; % before switch
+		else
+		u_vec(i) = 0; % after switch
+		end
+		end
+		
+		%% --- Plot results ---
+		figure;
+		subplot(2,1,1);
+		plot(tvec, lambdaw_vec, 'LineWidth', 1.8);
+		xlabel('Time t'); ylabel('\lambda_w(t)');
+		title('Costate function \lambda_w(t)');
+		grid on;
+		xline(t_star_num, '--r', 't^*');
+		
+		subplot(2,1,2);
+		stairs(tvec, u_vec, 'LineWidth', 1.8);
+		xlabel('Time t'); ylabel('u(t)');
+		title('Optimal control u(t)');
+		ylim([-0.2 1.2]);
+		grid on;
+		xline(t_star_num, '--r', 't^*');
+		
+		disp('Simulation complete.');
+	\end{lstlisting}
+	
+	\newpage
+	\section{Simulink Implementation}
+	
+	To validate the analytical and numerical results, the non-linear system dynamics were implemented in Simulink. The block diagram represents the coupled differential equations for the workers ($w$) and reproductives ($q$).
+	
+	\begin{figure}[h]
+		\centering
+		\includegraphics[width=1.0\textwidth]{simulink_model.png}
+		\caption{Simulink model of the insect colony dynamics $\dot{w}$ and $\dot{q}$.}
+		\label{fig:simulink_model}
+	\end{figure}
+	
+	The model structure corresponds directly to the state equations derived in Section 1:
+	
+	\begin{itemize}
+		\item \textbf{Control Input ($u$):} The \texttt{Step} block (top left) acts as the control variable $u(t)$. It is configured to switch from $1$ to $0$ at the optimal switching time $t^*$ calculated in the MATLAB script.
+		
+		\item \textbf{Worker Dynamics ($\dot{w}$):} The upper branch implements the equation $\dot{w} = b u w - \mu w$. 
+		\begin{itemize}
+			\item The product block multiplies the control $u$ by the state $w$.
+			\item The gain \texttt{b\_val} scales the growth term.
+			\item The gain \texttt{mu\_val} scales the mortality term (feedback loop), which is subtracted via the Sum block.
+		\end{itemize}
+		
+		\item \textbf{Reproductive Dynamics ($\dot{q}$):} The lower branch implements $\dot{q} = c(1-u)w$.
+		\begin{itemize}
+			\item The term $(1-u)$ is created by subtracting the control signal from the constant block \texttt{1}.
+			\item This is multiplied by the conversion efficiency \texttt{c\_val} and the current worker population $w$.
+		\end{itemize}
+	\end{itemize}
+	
+	Scopes are placed at the outputs of the integrators ($\frac{1}{s}$) to visualize the time evolution of the populations $w(t)$ and $q(t)$ under the optimal control strategy.
+	
+	\newpage
+	\appendix
+	\section{Matlab Symbolic Toolbox Cheat Sheet}
+	
+	\textbf{Creating Symbolic Variables}
+	\begin{itemize}
+		\item \texttt{sym}: Create numbered symbolic variables.
+		\item \texttt{syms}: Create multiple variables in one command.
+		\item \texttt{syms f(x,y)}: Automatically creates $f$ as a function and variables $x, y$.
+	\end{itemize}
+	
+	\textbf{Differentiation and Integration}
+	\begin{itemize}
+		\item \texttt{diff(f, x)}: Differentiate $f$ with respect to $x$.
+		\item \texttt{diff(f, x, 2)}: Second derivative.
+		\item \texttt{int(f)}: Indefinite integral.
+		\item \texttt{int(f, y)}: Integrate w.r.t $y$.
+		\item \texttt{int(f, 1, 10)}: Definite integral from 1 to 10.
+	\end{itemize}
+	
+	\textbf{Solving and Substitution}
+	\begin{itemize}
+		\item \texttt{solve(f == 0, x)}: Solve algebraic equation for $x$.
+		\item \texttt{dsolve(eqn, cond)}: Solve differential equations with conditions.
+		\item \texttt{subs(f, old, new)}: Substitute symbolic variable with a value (numerical or symbolic).
+	\end{itemize}
+	
+	\textbf{Plotting}
+	\begin{itemize}
+		\item \texttt{fplot}: Plot symbolic functions in 2D.
+	\end{itemize}
+	
+\end{document}

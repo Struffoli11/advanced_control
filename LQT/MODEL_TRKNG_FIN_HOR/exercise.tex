@@ -1,0 +1,234 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{subcaption}
+
+% Geometry settings
+\geometry{margin=1in}
+\newcommand{\trans}{^T}
+% Colors for code highlighting
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+% MATLAB Code Style
+\lstdefinestyle{mystyle}{
+	backgroundcolor=\color{backcolour},   
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{blue},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\footnotesize,
+	breakatwhitespace=false,         
+	breaklines=true,                 
+	captionpos=b,                    
+	keepspaces=true,                 
+	numbers=left,                    
+	numbersep=5pt,                  
+	showspaces=false,                
+	showstringspaces=false,
+	showtabs=false,                  
+	tabsize=2,
+	language=Matlab
+}
+
+\lstset{style=mystyle}
+
+\title{Advanced Control: Exercise December 4th, 2025 - Finite Horizon Model Tracking (Forced Evolution)}
+\author{Class Notes - A.P.}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\section{Problem Formulation}
+	
+	We consider a mechanical system (mass-spring) that must track the output of a dynamic reference model subjected to a constant external input. The goal is to design an optimal control strategy that over a $5 s$ time horizon succeeds in tracking the output of a forced evolution system.
+	
+	\subsection{Plant Dynamics}
+	The plant is a second-order mechanical system given by:
+	\begin{align}
+		M \ddot{x} &= u - K(x-y) \\
+		M \ddot{y} &= K(x-y)
+	\end{align}
+	Parameters: $M=10$, $K=0.5$.
+	State-space representation $x_{sys} = [x_1, x_2, x_3, x_4]^T$:
+	\begin{equation}
+		F = \begin{bmatrix} 0 & 1 & 0 & 0 \\ -K/M & 0 & K/M & 0 \\ 0 & 0 & 0 & 1 \\ K/M & 0 & -K/M & 0 \end{bmatrix}, \quad
+		G = \begin{bmatrix} 0 \\ 1/M \\ 0 \\ 0 \end{bmatrix}, \quad
+		H = \begin{bmatrix} 0 \\ 0 \\ 1 \\ 0 \end{bmatrix}
+	\end{equation}
+	
+	\subsection{Reference Model (Forced Evolution)}
+	The reference signal $\tilde{y}(t)$ is the output of a forced linear system:
+	\begin{align}
+		\dot{z} &= A z + B r \\
+		\tilde{y} &= C^T z
+	\end{align}
+	where $r=1$ is a constant step input.
+	Matrices from prompt:
+	\begin{equation}
+		A = \begin{bmatrix} -7 & -5 \\ 2 & 0 \end{bmatrix}, \quad
+		B = \begin{bmatrix} 4 \\ 0 \end{bmatrix}, \quad
+		C = \begin{bmatrix} 2.5 \\ 1.25 \end{bmatrix}
+	\end{equation}
+	
+	\subsection{Optimization Objective}
+	We aim to minimize the tracking error over a horizon $T=5$s:
+	\begin{equation}
+		J = \int_0^T \left[ u^T R u + (y - \tilde{y})^T Q (y - \tilde{y}) \right] dt + \frac{1}{2}\hat{x}^T(T) S \hat{x}(T)
+	\end{equation}
+	
+	\section{Augmented System Solution}
+	
+	Since the reference dynamics involve an external input $r$, we augment the state vector $\hat{x} = [x^T, z^T]^T$ but must account for the forcing term in the affine control law.
+	
+	\subsection{Augmented Dynamics}
+	\begin{equation}
+		\dot{\hat{x}} = \underbrace{\begin{bmatrix} F & 0 \\ 0 & A \end{bmatrix}}_{\hat{F}} \hat{x} + \underbrace{\begin{bmatrix} G \\ 0 \end{bmatrix}}_{\hat{G}} u + \underbrace{\begin{bmatrix} 0 \\ B \end{bmatrix}}_{{\Gamma}} r
+	\end{equation}
+	The cost function weighting matrix $\hat{Q}$ is:
+	\begin{equation}
+		\hat{Q} = \begin{bmatrix} Q & -QLC\trans \\ -CL\trans Q & CL\trans Q LC\trans \end{bmatrix}
+	\end{equation}
+	
+	\subsection{Optimal Control Law}
+	Using the Hamiltonian $H$ and setting $\lambda = \hat{P}\hat{x} + \hat{b}$, we obtain:
+	\begin{equation}
+		u^* = -R^{-1} \hat{G}^T (\hat{P}(t) \hat{x}(t) + \hat{b}(t))
+	\end{equation}
+	
+	The terms are computed by backward integration:\\
+	1.  \textbf{Matrix Riccati Equation ($\hat{P}$)}:
+	\begin{equation}
+		-\dot{\hat{P}} = \hat{P}\hat{F} + \hat{F}^T\hat{P} - \hat{P}\hat{G}R^{-1}\hat{G}^T\hat{P} + \hat{Q}
+	\end{equation}
+	2.  \textbf{Equation for ($\hat{b}$)}:
+	\begin{equation}
+		-\dot{\hat{b}} = (\hat{F} - \hat{G}R^{-1}\hat{G}^T\hat{P})^T \hat{b} + \hat{P}\hat{\Gamma}r
+	\end{equation}
+	This vector $\hat{b}$ compensates for the forced evolution of the reference model.
+	
+	\section{MATLAB Implementation}
+	
+	\begin{lstlisting}[caption={Model Tracking Setup (esercizio\_4\_12.m)}]
+		clear all; close all;
+		
+		%% 1. Simulation Parameters
+		T = 5;
+		tstep = 0.001;
+		
+		%% 2. Plant Definition
+		m = 10; k = 0.5;
+		F = [0 1 0 0; -k/m 0 k/m 0; 0 0 0 1; k/m 0 -k/m 0];
+		G = [0 ; 1/m; 0; 0];
+		H = [0; 0; 1; 0];
+		
+		%% 3. Reference Model (Forced)
+		A = [-7 -5; 2 0];
+		B = [4; 0];
+		C = [2.5; 1.25];
+		
+		%% 4. Augmented System Construction
+		n1 = length(F); n2 = length(A);
+		
+		% Augmented System Matrices (Hat notation)
+		Fcap = [F zeros(n1,n2) ; zeros(n2,n1) A];
+		Gcap = [G; zeros(n2, 1)];
+		Gamma = [zeros(n1, 1); B]; % Forcing matrix for input r
+		
+		% Weights
+		R = 1e-6; 
+		Rinv = inv(R);
+		Q_val = 1e16; % High penalty on error
+		Q_sub = [0 0 0 0; 0 0 0 0; 0 0 Q_val 0; 0 0 0 0]; % Weight on y (x3)
+		
+		% Augmented Qcap derived from (y - y_ref)^2
+		L = H * inv(H'*H); % Projection
+		Qcap = [Q_sub -Q_sub*L*C'; -C*L'*Q_sub C*L'*Q_sub*L*C'];
+		
+		% Terminal Cost
+		S = diag([0,0,10e5,0]); 
+		Scap = [S -S*L*C'; -C*L'*S C*L'*S*L*C'];
+		
+		%% 5. Backward Integration
+		P_0 = Scap; 
+		
+		% Solve Riccati for Pcap (6x6 matrix)
+		Riccati = sim("Riccati_Track.slx");
+		
+		% Solve Vector Equation for b_cap (6x1 vector)
+		% Uses Pcap and Gamma*r as inputs
+		Tracking = sim("b_cap.slx");
+		
+		% Flip signals for forward simulation
+		b = Tracking.b;
+		b.signals.values = flip(b.signals.values, 3);
+		Riccati.Pcap.signals.values = flip(Riccati.Pcap.signals.values, 3);
+		
+		%% 6. Forward Simulation
+		sim("model_4_12.slx")
+	\end{lstlisting}
+	
+	\section{Simulink Models}
+	
+	\subsection{1. Riccati Solver (\texttt{Riccati\_Track})}
+	Solves the Differential Riccati Equation for the 6x6 augmented matrix $\hat{P}$.
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{Riccati_Track_simulink.png}
+		\caption{Simulink model for $\dot{\hat{P}}$.}
+		\label{fig:riccati}
+	\end{figure}
+	
+	\subsection{2. Vector Solver (\texttt{b\_cap})}
+	Solves the linear differential equation for the vector $\hat{b}$. Note the input structure that incorporates the term $\hat{P}\hat{\Gamma}r$ (forcing term due to reference input).
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.8\textwidth]{b_cap_simulink.png}
+		\caption{Simulink model for $\dot{\hat{b}}$.}
+		\label{fig:b_cap}
+	\end{figure}
+	
+	\subsection{3. Forward Simulation (\texttt{model\_4\_12})}
+	This model simulates the closed-loop system.
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.9\textwidth]{model_4_12_outer_view.png}
+		\caption{Top-level simulation view.}
+		\label{fig:outer}
+	\end{figure}
+	
+	\subsubsection{Subsystems}
+	\begin{itemize}
+		\item \textbf{Reference:} Generates the target states $z$ using the model $\dot{z} = Az + Br$.
+		\begin{figure}[H]
+			\centering
+			\includegraphics[width=0.6\textwidth]{model_4_12_reference.png}
+			\caption{Reference Model Dynamics.}
+		\end{figure}
+		
+		\item \textbf{Control:} Implements $u = -K \hat{x} - R^{-1}\hat{G}^T \hat{b}$. It combines the state feedback (from $\hat{P}$) and the feedforward (from $\hat{b}$).
+		\begin{figure}[H]
+			\centering
+			\includegraphics[width=0.7\textwidth]{model_4_12_control.png}
+			\caption{Controller Block.}
+		\end{figure}
+		
+		\item \textbf{System:} The physical plant dynamics.
+		\begin{figure}[H]
+			\centering
+			\includegraphics[width=0.7\textwidth]{model_4_12_system.png}
+			\caption{Plant Dynamics.}
+		\end{figure}
+	\end{itemize}
+	
+\end{document}

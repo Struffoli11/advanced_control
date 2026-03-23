@@ -1,0 +1,682 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+
+% Geometry settings
+\geometry{margin=1in}
+
+% Theorem environments
+\newtheorem{theorem}{Theorem}
+\newtheorem{definition}{Definition}
+\newtheorem{principle}{Principle}
+
+\title{Basic Optimal Control Theory: \\ Pontryagin Maximum Principle}
+\author{Class Notes - A.P.}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\section{Problem Formulation}
+	
+	The optimal control problem consists of selecting an input function (control) so as to optimize (maximize or minimize) a specific objective function.
+	
+	\subsection{Standard Form}
+	We want to optimize the following objective function (Cost Function) defined as:
+	\begin{equation}
+		J(x, u) = \psi[x(T)] + \int_{t_0}^{T} \ell(x, u) \, d\tau
+	\end{equation}
+	\begin{align}
+		\text{s.t.} \quad \dot{x} &= f(x, u) \\
+		x(t_0) &= x_0 \\
+		u &\in U
+	\end{align}
+	where:
+	\begin{itemize}
+		\item $\psi[x(T)]$ is the terminal cost (contribution of the final state).
+		\item $\ell(x, u)$ is the running cost (integral cost during the transient in order to reach the desired goal).
+		\item $U$ is the set of allowable controls. In some scenarios, $u$ must be physically meaningful (e.g., positive) or bounded.
+	\end{itemize}
+	
+	\subsection{Examples of Cost Functions}
+	The choice of $J$ dictates the nature of the optimal solution.
+	\begin{enumerate}
+		\item Minimum Time: $J = \int_{0}^{T} 1 \, d\tau = T$.
+		\item Minimum Energy: $J = \int_{0}^{T} u^2 \, d\tau$.
+		\item Minimum Tracking Error: $J = \alpha \int_{0}^{T} d\tau + (x(T) - 1)^2$.
+	\end{enumerate}
+	For a given cost function, the optimal solution is unique.
+	
+	\section{Derivation of Necessary Conditions}
+	
+	To solve the constrained optimization problem, we employ the method of Lagrange multipliers adapted for functional optimization.
+	
+	\subsection{The Modified Objective Function}
+	Let us assume that $u(t)$ is optimal. We introduce a modified objective function $\bar{J}$ by adjoining the system dynamics constraint using a time-varying Lagrange multiplier (co-state) $\lambda(t)$.
+	\begin{equation}
+		\bar{J} = J - \int_{t_0}^{T} \lambda^T(t) [\dot{x} - f(x, u)] \, d\tau
+	\end{equation}
+	Since $[\dot{x} - f(x, u)] = 0$ along any valid trajectory, the value of $\bar{J}$ equals $J$. Thus, optimizing $J$ is equivalent to optimizing $\bar{J}$.
+	
+	Expanding $\bar{J}$:
+	\begin{equation}
+		\bar{J} = \psi[x(T)] + \int_{t_0}^{T} \left( \ell(x, u) - \lambda^T \dot{x} + \lambda^T f(x, u) \right) \, d\tau
+	\end{equation}
+	
+	\subsection{The Hamiltonian Function}
+	We define the Hamiltonian $H$ as:
+	\begin{equation}
+		H(x, u, \lambda) = \ell(x, u) + \lambda^T f(x, u)
+	\end{equation}
+	Substituting $H$ into the expression for $\bar{J}$:
+	\begin{equation}
+		\bar{J} = \psi[x(T)] + \int_{t_0}^{T} \left( H(x, u, \lambda) - \lambda^T \dot{x} \right) \, d\tau
+	\end{equation}
+	Using integration by parts on the term $\int \lambda^T \dot{x} \, d\tau$:
+	\begin{equation}
+		\int_{t_0}^{T} \lambda^T \dot{x} \, d\tau = \left[ \lambda^T x \right]_{t_0}^{T} - \int_{t_0}^{T} \dot{\lambda}^T x \, d\tau
+	\end{equation}
+	Substituting back, we obtain:
+	\begin{equation}
+		\bar{J} = \psi[x(T)] - \lambda^T(T)x(T) + \lambda^T(t_0)x(t_0) + \int_{t_0}^{T} \left( H(x, u, \lambda) + \dot{\lambda}^T x \right) \, d\tau
+	\end{equation}
+	
+	\section{Variational Analysis}
+	
+	We consider a small perturbation in the control $v(t) \in U$ such that the integral of the difference is small ($\epsilon$). This causes a small change in the state trajectory $x(t) + \delta x(t)$ and the cost $\bar{J} + \delta \bar{J}$.
+	
+	The perturbed augmented cost function is expressed as:
+	\begin{align}
+		\bar{J} + \delta \bar{J} &= \psi[x(T) + \delta x(T)] + \int_{t_0}^{T} H(x + \delta x, v, \lambda) \, d\tau \\
+		&\quad - \lambda^T(T)[x(T) + \delta x(T)] + \lambda^T(t_0)x(t_0) \\
+		&\quad + \int_{t_0}^{T} \dot{\lambda}^T(t) x(t) \, d\tau
+	\end{align}
+	
+	Using Taylor series approximation (ignoring higher-order terms):
+	\begin{align}
+		\psi[x(T) + \delta x(T)] &\approx \psi[x(T)] + \psi_x[x(T)] \delta x(T) \\
+		H(x+\delta x, v, \lambda) &\approx H(x, u, \lambda) + H_x(x, u, \lambda)\delta x + (H(x, v, \lambda) - H(x, u, \lambda))
+	\end{align}
+	
+	Substituting these approximations back into the equation for $\bar{J} + \delta \bar{J}$ and subtracting the original $\bar{J}$, we isolate the variation $\delta \bar{J}$.
+	
+	\subsection{Equation for Variation $\delta \bar{J}$}
+	The variation is given by:
+	\begin{align}
+		\delta \bar{J} &\cong [\psi_x[x(T)] - \lambda^T(T)] \delta x(T) \\
+		&\quad + \int_{t_0}^{T} [\dot{\lambda}^T + H_x(x, u, \lambda)] \delta x \, d\tau \\
+		&\quad + \int_{t_0}^{T} [H(x, v, \lambda) - H(x, u, \lambda)] \, d\tau + p(\epsilon)
+	\end{align}
+	where $p(\epsilon)$ denotes higher-order terms smaller than $\epsilon$.
+	Note that $\delta x(t_0) = 0$ because the initial state is fixed and does not change with the control perturbation.
+	
+	Since we can choose the Lagrange multiplier $\lambda(t)$ arbitrarily, we select it to eliminate the terms involving $\delta x$, which are difficult to compute directly. This simplification leads to the Adjoint Equations and the Transversality Condition.
+	
+	\subsection{Adjoint Equation and Transversality}
+	To make the coefficient of $\delta x$ in the integral vanish, we set:
+	\begin{equation}
+		\dot{\lambda}^T = -H_x(x, u, \lambda)
+	\end{equation}
+	To make the coefficient of $\delta x(T)$ in the boundary term vanish, we set:
+	\begin{equation}
+		\lambda^T(T) = \psi_x[x(T)]
+	\end{equation}
+	
+	\textbf{Note:} We have a final condition on $\lambda(T)$. Thus, $\lambda(t)$ is solved by integrating backwards in time from $T$ to $t_0$. This determines a unique solution for the co-state $\lambda(t) \in \mathbb{R}^n$.
+	
+	\subsection{Hamiltonian Maximization}
+	With the specific choice of $\lambda(t)$, the expression for the variation simplifies to:
+	\begin{equation}
+		\delta \bar{J} = \int_{t_0}^{T} [H(x, v, \lambda) - H(x, u, \lambda)] \, d\tau + p(\epsilon)
+	\end{equation}
+	Assuming that $u$ is optimal (maximizer), the variation $\delta \bar{J}$ must be non-positive for any valid perturbation $v$. Therefore, the integrand must be non-positive, implying:
+	\begin{equation}
+		H(x, u, \lambda) \ge H(x, v, \lambda) \quad \forall v \in U
+	\end{equation}
+	Thus, the problem of maximizing the cost functional $J$ is equivalent to the problem of maximizing the Hamiltonian $H$ at every instant. This is the Pontryagin Maximum Principle (PMP).
+	\section{Pontryagin Maximum Principle (PMP)}
+	
+	To ensure optimality ($\delta \bar{J} \le 0$ for maximization), we select $\lambda(t)$ to satisfy the Adjoint Equation and Transversality Condition. The resulting necessary conditions are summarized below.
+	
+	\begin{center}
+		% Green box matching the notes
+		\setlength{\fboxrule}{1.5pt} % Thicker border
+		\fcolorbox{green}{white}{%
+			\begin{minipage}{0.95\textwidth}
+				\vspace{0.2cm}
+				\begin{minipage}[t]{0.45\textwidth}
+					\textbf{Optimization Problem:}
+					\begin{align*}
+						\max_{u(\cdot)} J &= \psi[x(T)] + \int_{0}^{T} \ell(x, u) \, d\tau \\
+						\text{s.t.} \quad \dot{x}(t) &= f(x, u) \\
+						x(t_0) &= x_0 \\
+						u &\in U
+					\end{align*}
+				\end{minipage}%
+				\hfill
+				\begin{minipage}[t]{0.05\textwidth}
+					\vspace{2cm} % Manual adjustment to center the arrow vertically
+					\centering
+					{\LARGE $\Rightarrow$}
+				\end{minipage}%
+				\hfill
+				\begin{minipage}[t]{0.45\textwidth}
+					\textbf{Necessary Conditions:}
+					\begin{align*}
+						\max_{u \in U} H &= \lambda^T f(x, u) + \ell(x, u) \\
+						\text{s.t.} \quad \dot{x}(t) &= f(x, u) \\
+						x(t_0) &= x_0 \\
+						u &\in U \\
+						\dot{\lambda}^T &= -H_x(x, u, \lambda) \\
+						\lambda^T(T) &= \psi_x [x(T)]
+					\end{align*}
+				\end{minipage}
+				\vspace{0.2cm}
+			\end{minipage}
+		}
+	\end{center}
+	
+	\section{Some Examples}
+	\subsection{Example 1: The Double Integrator}
+	
+	\subsubsection{Problem Statement}
+	Consider the following second-order system (e.g., a cart with unit mass):
+	\begin{align}
+		\ddot{x} &= u \\
+		x(0) &= 0, \quad \dot{x}(0) = 0
+	\end{align}
+	The control input is bounded: $|u| \le 1$.
+	The objective is to design an optimal control strategy to **maximize the final position**:
+	\begin{equation}
+		\max_{u(\cdot)} J = x(T)
+	\end{equation}
+	
+	\subsubsection{State-Space Representation}
+	Let us define the state vector $x = [x_1, x_2]^T$ where $x_1$ is position and $x_2$ is velocity.
+	\begin{equation}
+		\dot{x} = \begin{bmatrix} \dot{x}_1 \\ \dot{x}_2 \end{bmatrix} = \begin{bmatrix} x_2 \\ u \end{bmatrix} = \underbrace{\begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}}_{F} x + \underbrace{\begin{bmatrix} 0 \\ 1 \end{bmatrix}}_{G} u
+	\end{equation}
+	The terminal cost function is $\psi[x(T)] = x_1(T)$, and the running cost is zero ($\ell = 0$).
+	We formulate the Hamiltonian and the Adjoint Equations.
+	\begin{equation}
+		H(x, u, \lambda) = \lambda^T f(x, u) = \lambda_1 x_2 + \lambda_2 u
+	\end{equation}
+	
+	\begin{equation}
+		\dot{\lambda} = -H_x = -\begin{bmatrix} \frac{\partial H}{\partial x_1} \\ \frac{\partial H}{\partial x_2} \end{bmatrix} = -\begin{bmatrix} 0 \\ \lambda_1 \end{bmatrix}
+	\end{equation}
+	Thus:
+	\begin{align}
+		\dot{\lambda}_1 &= 0 \\
+		\dot{\lambda}_2 &= -\lambda_1
+	\end{align}
+	
+	The boundary condition is $\lambda(T) = \nabla_x \psi[x(T)]$. Since $\psi = x_1(T)$:
+	\begin{equation}
+		\lambda(T) = \begin{bmatrix} 1 \\ 0 \end{bmatrix} \implies \begin{cases} \lambda_1(T) = 1 \\ \lambda_2(T) = 0 \end{cases}
+	\end{equation}
+	
+	\subsubsection{Solution}
+	We solve the co-state equations backward from $T$.
+	1.  Since $\dot{\lambda}_1 = 0$ and $\lambda_1(T) = 1$, $\lambda_1(t)$ is constant:
+	\begin{equation}
+		\lambda_1(t) = 1
+	\end{equation}
+	2.  Substituting $\lambda_1 = 1$ into the second equation:
+	\begin{equation}
+		\dot{\lambda}_2(t) = -1 \implies \lambda_2(t) = -\int dt = A - t
+	\end{equation}
+	Using the condition $\lambda_2(T) = 0$:
+	\begin{equation}
+		\lambda_2(t) = T - t
+	\end{equation}
+	
+	\subsubsection{Optimal Control Law}
+	The PMP states we must maximize the Hamiltonian with respect to $u$:
+	\begin{equation}
+		\max_{|u|\le 1} H(x, u, \lambda) = \max_{|u|\le 1} (\lambda_1 x_2 + \lambda_2 u)
+	\end{equation}
+	The term $\lambda_1 x_2$ does not depend on $u$. We focus on maximizing the term $(T-t)u$.
+	Since $t \in [0, T]$, the coefficient $(T-t)$ is always positive (or zero at the very end). To maximize the product of a positive number and $u$, we must choose the largest possible $u$.
+	\begin{equation}
+		u^*(t) = 1
+	\end{equation}
+	This is an example of **Bang-Bang Control**, where the input stays at its boundary.
+	
+	\subsection{Example 2: Maximum Height Curve}
+	
+	\subsubsection{Problem Formulation}
+	Design a curve $x(t)$ starting at $x(0)=0$ with a maximum slope of 1 that reaches the maximum height at $t=T$.
+	\begin{itemize}
+		\item Dynamics: $\dot{x} = u$
+		\item Constraint: $|u| \le 1$
+		\item Objective: $\max J = x(T)$
+	\end{itemize}
+	
+	\subsubsection{Solution}
+	\textbf{Hamiltonian:} $H = \lambda u$ (running cost is 0). \\
+	\textbf{Adjoint Equation:} $\dot{\lambda} = -H_x = 0$. \\
+	\textbf{Transversality:} $\psi = x(T) \implies \lambda(T) = 1$.
+	Since $\dot{\lambda}=0$ and $\lambda(T)=1$, we have $\lambda(t) = 1$ for all $t$.
+	
+	\textbf{Maximization:}
+	\begin{equation}
+		\max_{|u|\le 1} H = \max_{|u|\le 1} (1 \cdot u)
+	\end{equation}
+	The Hamiltonian is a linear function of $u$ with a positive slope. The maximum is achieved at the upper boundary:
+	\begin{equation}
+		u^*(t) = 1
+	\end{equation}
+	The optimal trajectory is a straight line with slope 1: $x^*(t) = t$.
+	
+	\subsection{Example 3: Push Cart with Energy Penalty}
+	
+	\subsubsection{Problem Formulation}
+	We consider the same double integrator system (cart) as Example 1, but with a different cost function that balances two **competing objectives**: maximizing the final position while minimizing the energy used.
+	\begin{equation}
+		\max_{u(\cdot)} J = x_1(T) - \frac{\alpha}{2} \int_0^T u^2(t) \, dt
+	\end{equation}
+	Subject to:
+	\begin{equation}
+		\begin{bmatrix} \dot{x}_1 \\ \dot{x}_2 \end{bmatrix} = \begin{bmatrix} x_2 \\ u \end{bmatrix}, \quad x(0)=0
+	\end{equation}
+	Here, the running cost is $\ell(x, u) = -\frac{\alpha}{2} u^2$. (Note the negative sign because we are maximizing $J$. Minimizing $\int u^2$ is equivalent to maximizing $-\int u^2$).
+	
+	\subsubsection{PMP Application}
+	\begin{equation}
+		H(x, u, \lambda) = \lambda^T f(x, u) + \ell(x, u) = \lambda_1 x_2 + \lambda_2 u - \frac{\alpha}{2} u^2
+	\end{equation}
+	
+	\begin{equation}
+		\dot{\lambda} = -H_x = -\begin{bmatrix} 0 \\ \lambda_1 \end{bmatrix}
+	\end{equation}
+	Boundary conditions ($\psi = x_1(T)$):
+	\begin{equation}
+		\lambda(T) = \begin{bmatrix} 1 \\ 0 \end{bmatrix}
+	\end{equation}
+	This yields the same co-state solution as Example 1:
+	\begin{align}
+		\lambda_1(t) &= 1 \\
+		\lambda_2(t) &= T - t
+	\end{align}
+	
+	Substituting the co-states into the Hamiltonian:
+	\begin{equation}
+		H = x_2 + (T-t)u - \frac{\alpha}{2} u^2
+	\end{equation}
+	To find the maximum with respect to $u$ (assuming unconstrained $u$), we take the derivative and set it to zero:
+	\begin{equation}
+		\frac{\partial H}{\partial u} = (T - t) - \alpha u = 0
+	\end{equation}
+	Solving for $u^*$:
+	\begin{equation}
+		u^*(t) = \frac{T - t}{\alpha}
+	\end{equation}
+	
+	\subsubsection{Interpretation}
+	Unlike the optimal solution in Example 1, the optimal control here is continuous and linear in time.
+	\begin{itemize}
+		\item At $t=0$, the control is maximal ($T/\alpha$) to build up speed.
+		\item As $t \to T$, the control effort decreases to zero because adding velocity at the very end yields diminishing returns for position relative to the energy cost.
+	\end{itemize}
+		
+
+	\section{Problems with Terminal Constraints}
+	
+	We start from the standard formulation:
+	\begin{align}
+		\max_{u(\cdot)} J &= \psi[x(T)] + \int_{0}^{T} \ell(x, u) \, dt \\
+		\text{s.t.} \quad \dot{x} &= f(x, u) \\
+		x(0) &= x_0 \\
+		u &\in V
+	\end{align}
+	And the standard necessary conditions:
+	\begin{align}
+		\dot{\lambda}^T &= -H_x \\
+		\lambda^T(T) &= \psi_x[x(T)]
+	\end{align}
+	
+	Let us consider a set of **terminal constraints**:
+	\begin{equation}
+		x_i(T) = x_{i_T}, \quad i = 1, 2, \dots, r
+	\end{equation}
+	
+	Let us recall the modified objective function from the proof of the PMP and consider an infinitesimal change of the control function $v(t)$ satisfying all constraints. This leads to:
+	\begin{equation}
+		d\bar{J} = \left( \lambda^T(T) - \psi_x[x(T)] \right) \delta x(T) + \int_0^T [\dot{\lambda}^T + H_x] \delta x \, dt + \int_0^T [H(x, v, \lambda) - H(x, u, \lambda)] \, dt
+	\end{equation}
+	
+	In this case, we require:
+	\begin{equation}
+		\lambda_j(T) = \psi_{x_j}[x(T)] \quad \text{only for } j \neq i
+	\end{equation}
+	For all constrained state variables, $\delta x_i(T) = 0$, since $v(t)$ cannot violate the terminal constraint.
+	
+	We can restate our optimization into the following:
+	
+	\begin{center}
+		\setlength{\fboxrule}{1.5pt}
+		\fcolorbox{blue}{white}{
+			\begin{minipage}{0.9\textwidth}
+				\textbf{Optimization Problem:}
+				\begin{equation*}
+					\max_{u(\cdot)} H(x, u, \lambda) = \lambda^T f(x, u) + \ell(x, u)
+				\end{equation*}
+				\textbf{Subject to:}
+				\begin{align*}
+					\dot{x} &= f(x, u) \\
+					x(0) &= x_0 \\
+					u &\in V \\
+					x_i(T) &= x_{i_T} \quad (\text{Constrained states}) \\
+					\dot{\lambda}^T &= -H_x \\
+					\lambda_j(T) &= \psi_{x_j}[x(T)], \quad j \neq i \quad (\text{Unconstrained states})
+				\end{align*}
+			\end{minipage}
+		}
+	\end{center}
+	
+	\begin{itemize}
+		\item The terminal condition means that it is left to the control engineer to choose among an infinite set of solutions for $\lambda_i(T)$ (implicitly determined by the constraint).
+	\end{itemize}
+	
+	\newpage
+	\subsection{Example: Shortest Path between Two Points}
+	
+	\subsubsection{Statement}
+	Consider the following:
+	\begin{equation}
+		\dot{x} = u
+	\end{equation}
+	with:
+	\begin{equation}
+		x(0) = 0, \quad x(T) = x(1) = 1 \quad (T=1)
+	\end{equation}
+	We want to minimize the length of the trajectory:
+	\begin{equation}
+		\int_0^1 \sqrt{dt^2 + dx^2} = \int_0^1 \sqrt{dt^2 \left(1 + \frac{dx^2}{dt^2}\right)} = \int_0^1 \sqrt{1 + u^2} \, dt
+	\end{equation}
+	Since we want to minimize, we can write the following maximization problem:
+	\begin{equation}
+		\max_{u(\cdot)} J = - \int_0^1 \sqrt{1 + u^2} \, dt
+	\end{equation}
+	
+	\subsubsection{Solution}
+	
+	We can apply the PMP.
+	\begin{equation}
+		\max_{u(\cdot)} H = \lambda u - \sqrt{1 + u^2}
+	\end{equation}
+	This time, since we have a final constraint, there is no condition on $\lambda(T)$.
+	\begin{equation}
+		\dot{\lambda} = -H_x = 0 \implies \lambda = a = \text{constant}
+	\end{equation}
+	Thus, we get:
+	\begin{equation}
+		H = a u - \sqrt{1 + u^2}
+	\end{equation}
+	To find the optimal control, we compute the derivative of $H$ w.r.t $u$:
+	\begin{equation}
+		H_u = a - \frac{u}{\sqrt{1 + u^2}} = 0
+	\end{equation}
+	Rearranging terms:
+	\begin{align}
+		\frac{u}{\sqrt{1 + u^2}} &= a \\
+		u^2 &= a^2 (1 + u^2) \\	
+		u^2 &= a^2 + a^2 u^2 \\
+		u^2 (1 - a^2) &= a^2 \\
+		u^* &= \sqrt{\frac{a^2}{1 - a^2}} = \alpha \quad (\text{constant})
+	\end{align}
+	Result: $u^*$ is a constant equal to $\alpha$.
+	
+	\newpage
+	
+	\subsection{Exercise: Dido's Isoperimetric Problem}
+	
+	\subsubsection{Statement}
+	Find the best curve having a fixed length $L$ which encloses the maximum area.
+	\begin{equation}
+		\dot{x} = u, \quad x(0) = 0, \quad x(T) = 0
+	\end{equation}
+	The objective is:
+	\begin{equation}
+		\max_{u(\cdot)} J = \int_0^T x \, dt
+	\end{equation}
+	We can write the length constraint using an additional state variable $y(t)$:
+	\begin{equation}
+		y(t) = \int_0^t \sqrt{1 + u^2} \, d\tau \implies \dot{y}(t) = \sqrt{1 + u^2}
+	\end{equation}
+	Boundary conditions for $y$:
+	\begin{equation}
+		y(T) = \int_0^T \sqrt{1 + u^2} \, d\tau = L, \quad y(0) = 0
+	\end{equation}
+	
+	\subsubsection{Solution}
+	If we define $X = [x, y]^T$, we cannot write a state-space representation directly.
+	It can be shown that in this case the Hamiltonian is:
+	\begin{equation}
+		H = \lambda_1 u + \lambda_2 \sqrt{1 + u^2} + x
+	\end{equation}
+	Adjoint equations:
+	\begin{equation}
+		\dot{\lambda}^T = -H_X = -\begin{bmatrix} H_x \\ H_y \end{bmatrix} = \begin{bmatrix} -1 \\ 0 \end{bmatrix}
+	\end{equation}
+	Since we have terminal constrains on both x and y, we can write:
+	\begin{align}
+		\lambda_1 &= A - t \\
+		\lambda_2 &= B \quad (\text{constant})
+	\end{align}
+	Thus:
+	\begin{equation}
+		H = (A - t) u + B \sqrt{1 + u^2} + x
+	\end{equation}
+	The optimal control $u^*$ is found from:
+	\begin{equation}
+		H_u = (A - t) + B \frac{u}{\sqrt{1 + u^2}} = 0
+	\end{equation}
+	
+	As it turns out, $u$ is some function $g(\alpha, t)$. where $\alpha$ is some combination of $A$ and $B$.
+	\newpage
+	\subsection{Exercise: Crossing a River with Currents (Zermelo's Problem)}
+	
+	\subsubsection{Statement}
+	We consider the problem of navigating a boat across a river, in which there is a strong current, so as to get to a specified point on the other side in minimum time.
+	We assume that the magnitude of the boat's velocity w.r.t. the water is a constant $V$.
+	The equations of the boat's motion are:
+	\begin{align}
+		\dot{x} &= V \cos(\theta) + u(y) \\
+		\dot{y} &= V \sin(\theta)
+	\end{align}
+	where:
+	\begin{itemize}
+		\item $x$ is the downstream position along the river.
+		\item $y$ is the distance from the origin bank.
+		\item $u(y)$ is the downstream current.
+		\item $\theta$ is the heading angle of the boat.
+	\end{itemize}
+	Initial and terminal conditions:
+	\begin{align}
+		x(0) &= 0, \quad x(T) = x_L \\
+		y(0) &= 0, \quad y(T) = L
+	\end{align}
+	The objective is:
+	\begin{equation}
+		\min_\theta J = \int_0^T dt
+	\end{equation}
+	If $T$ is not specified, this is known as a Free-final time problem.
+	
+	\subsubsection{Solution}
+	Let us write the Hamiltonian function as:
+	\begin{align}
+		H &= \lambda^T f(x, u) + \ell(x, u) \\
+		&= \lambda_x (V \cos\theta + u(y)) + \lambda_y (V \sin\theta) + 1
+	\end{align}
+	Adjoint equations:
+	\begin{align}
+		\dot{\lambda}_x &= -H_x = 0 \implies \lambda_x = a \quad (\text{constant}) \\
+		\dot{\lambda}_y &= -H_y = -(\lambda_x \dot{u}(y)) = -a \frac{du(y)}{dy}
+	\end{align}
+	Thus, the optimization problem is:
+	\begin{equation}
+		\min_\theta H = a (V \cos\theta + u(y)) + \lambda_y V \sin\theta + 1
+	\end{equation}
+	
+	The optimal control $u^*$ (here $\theta^*$) is then computed as:
+	\begin{equation}
+		\frac{dH}{d\theta} = -a V \sin\theta + \lambda_y V \cos\theta = 0
+	\end{equation}
+	\begin{equation}
+		\implies \tan(\theta) = \frac{\lambda_y(t)}{\lambda_x(t)} \implies \lambda_y = a \tan(\theta)
+	\end{equation}
+	Thus, $\theta^*$ is some function $g(a, y)$.
+	
+	If $T$ is not specified, then to have $\delta J = 0$ (minimum condition) it is necessary to impose $H(T) = 0$. Since the system is autonomous, $H(t) = 0$ for all $t$.
+	\begin{align}
+		H = 0 &\implies \lambda_x [V \cos\theta + u(y)] + \lambda_y V \sin\theta + 1 = 0 \\
+		&\implies a [V \cos\theta + u(y)] + a \tan\theta V \sin\theta + 1 = 0 \\
+		&\implies a V \cos\theta + a u(y) + a V \frac{\sin^2\theta}{\cos\theta} = -1 \\
+		&\implies a \left( V \cos\theta + V \frac{\sin^2\theta}{\cos\theta} \right) + a u(y) = -1 \\
+		&\implies a V \left( \frac{\cos^2\theta + \sin^2\theta}{\cos\theta} \right) + a u(y) = -1 \\
+		&\implies \frac{a V}{\cos\theta} + a u(y) = -1 \\
+		&\implies \frac{V}{\cos\theta} + u(y) = -\frac{1}{a} \\
+		&\implies \frac{V + u(y) \cos\theta}{\cos\theta} = -\frac{1}{a} = A
+	\end{align}
+	Once $A$ is specified, $\theta$ can be computed.
+	
+	\section{Bang-Bang Control Theory}
+	
+	In general, we may have control problems where one or more changes in control will occur during the time of operation of the system; thus the name "bang-bang" control, since the controls move suddenly from one point on the boundary of the feasible control region to another point on the boundary.
+	
+	\subsection{Minimum Time Problem Formulation}
+	We shall consider a minimum-time problem and the case where the control vector has only one component. The optimal control problem is stated as:
+	\begin{equation}
+		\min_{u(\cdot)} J = \int_0^T dt = T
+	\end{equation}
+	Subject to the linear time-varying dynamics:
+	\begin{align}
+		\dot{x} &= F(t)x + g(t)u \\
+		x(0) &= x_0, \quad x(T) = 0 \\
+		u &\in [-1, 1]
+	\end{align}
+	Thus, the problem is to find $u(t)$ to bring the system to $x(T)=0$ in minimum time ($T$ is to be minimized).
+	
+	\subsection{Applying the Maximum Principle}
+	For this problem, we have:
+	\begin{equation}
+		H = \lambda^T (F x + g u) + 1 \quad (\text{using minimization form } L=1)
+	\end{equation}
+	Alternatively, maximizing $H' = \lambda^T(Fx+gu) - 1$. The maximization condition is identical.
+	
+	\textbf{Adjoint Equation:}
+	\begin{equation}
+		\dot{\lambda}^T = -H_x = -\lambda^T F \implies \dot{\lambda} = -F^T \lambda
+	\end{equation}
+	
+	\textbf{Optimality Condition:}
+	Maximize $H$ with respect to $u$. The terms depending on $u$ are:
+	\begin{equation}
+		H_u = \lambda^T g u
+	\end{equation}
+	We define the **Switching Function** $\sigma(t)$ as:
+	\begin{equation}
+		\sigma(t) = \lambda^T(t) g(t)
+	\end{equation}
+	Clearly, to minimize the cost (or maximize the Hamiltonian in the standard PMP convention), the optimal control $u^*(t)$ is determined by the sign of $\sigma(t)$:
+	\begin{equation}
+		u^*(t) = -\text{sgn}(\sigma(t)) = \begin{cases} 
+			1 & \text{if } \sigma(t) < 0 \\
+			-1 & \text{if } \sigma(t) > 0
+		\end{cases}
+	\end{equation}
+	(Note: The sign convention depends on whether we defined $J$ as min or max.).
+	
+	\newpage
+	\subsection{Example: Double Integrator System}
+	
+	\subsubsection{Problem Statement}
+	Consider the double integrator system:
+	\begin{align}
+		\dot{x}_1 &= x_2 \\
+		\dot{x}_2 &= u
+	\end{align}
+	Constraints and Boundary Conditions:
+	\begin{itemize}
+		\item Control constraint: $|u(t)| \le 1$
+		\item Initial state: $x_1(0) = x_{10}, \quad x_2(0) = x_{20}$
+		\item Target state: $x_1(T) = 0, \quad x_2(T) = 0$
+	\end{itemize}
+	Objective:
+	\begin{equation}
+		\min_{u(\cdot)} J = \int_0^T dt
+	\end{equation}
+	
+	\subsubsection{Solution}
+	\textbf{Hamiltonian:}
+	\begin{equation}
+		H = \lambda_1 x_2 + \lambda_2 u + 1
+	\end{equation}
+	(Note: The notes use $+1$, consistent with minimizing $\int 1 dt$. If maximizing $-\int 1 dt$, it would be $-1$).
+	
+	\textbf{Co-state Equations:}
+	\begin{align}
+		\dot{\lambda}_1 &= -H_{x_1} = 0 \implies \lambda_1(t) = A \quad (\text{constant}) \\
+		\dot{\lambda}_2 &= -H_{x_2} = -\lambda_1 \implies \lambda_2(t) = B - At \quad (\text{linear})
+	\end{align}
+	
+	\textbf{Switching Function:}
+	The term multiplying $u$ in the Hamiltonian is $\lambda_2$.
+	\begin{equation}
+		\sigma(t) = H_u = \lambda_2(t) = B - At
+	\end{equation}
+	Since $\sigma(t)$ is a linear function of time, it can cross zero **at most once**.
+	Thus, the optimal control $u^*(t)$ can switch sign at most one time.
+	\begin{equation}
+		u^*(t) = \begin{cases} -1 & \sigma(t) > 0 \\ 1 & \sigma(t) < 0 \end{cases}
+	\end{equation}
+	
+	We analyze the trajectories for the two possible constant control values.
+	
+	\subsubsection{Case 1: $u^* = 1$}
+	\begin{equation}
+		\dot{x} = \begin{bmatrix} x_2 \\ 1 \end{bmatrix}
+	\end{equation}
+	Integrating:
+	\begin{align}
+		x_2(t) &= x_{20} + t \implies t = x_2 - x_{20} \\
+		x_1(t) &= x_{10} + x_{20}t + \frac{1}{2}t^2
+	\end{align}
+	Substituting $t$:
+	\begin{equation}
+		x_1 = x_{10} + x_{20}(x_2 - x_{20}) + \frac{1}{2}(x_2 - x_{20})^2
+	\end{equation}
+	This describes a family of parabolas opening to the right in the $(x_1, x_2)$ phase plane. The motion is in the direction of increasing $x_2$ (positive derivative).
+	
+	\subsubsection{Case 2: $u^* = -1$}
+	\begin{equation}
+		\dot{x} = \begin{bmatrix} x_2 \\ -1 \end{bmatrix}
+	\end{equation}
+	Integrating:
+	\begin{align}
+		x_2(t) &= x_{20} - t \\
+		x_1(t) &= x_{10} + x_{20}t - \frac{1}{2}t^2
+	\end{align}
+	This describes a family of parabolas opening to the left. The motion is in the direction of decreasing $x_2$.
+	
+	\subsubsection{Optimal Switching Strategy}
+	To reach the origin $(0,0)$, the system must ride one of the two specific trajectories that pass through the origin:
+	\begin{itemize}
+		\item $\gamma_+$: The curve for $u=+1$ that ends at $(0,0)$ (part of the parabola $x_1 = \frac{1}{2}x_2^2$ in the third quadrant, $x_2 < 0$).
+		\item $\gamma_-$: The curve for $u=-1$ that ends at $(0,0)$ (part of the parabola $x_1 = -\frac{1}{2}x_2^2$ in the second quadrant, $x_2 > 0$).
+	\end{itemize}
+	The union of these two curves forms the **Switching Curve**.
+	\begin{itemize}
+		\item If the initial state is above the switching curve, we apply $u=-1$ until we hit $\gamma_+$, then switch to $u=1$.
+		\item If the initial state is below the switching curve, we apply $u=1$ until we hit $\gamma_-$, then switch to $u=-1$.
+	\end{itemize}
+	Thus, among the available solutions, we choose the one that achieves $x(T)=0$.
+	
+\end{document}

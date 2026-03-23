@@ -1,0 +1,277 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{subcaption}
+
+% Geometry settings
+\geometry{margin=1in}
+
+% Colors for code highlighting
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+% MATLAB Code Style
+\lstdefinestyle{mystyle}{
+	backgroundcolor=\color{backcolour},   
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{blue},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\footnotesize,
+	breakatwhitespace=false,         
+	breaklines=true,                 
+	captionpos=b,                    
+	keepspaces=true,                 
+	numbers=left,                    
+	numbersep=5pt,                  
+	showspaces=false,                
+	showstringspaces=false,
+	showtabs=false,                  
+	tabsize=2,
+	language=Matlab
+}
+
+\lstset{style=mystyle}
+
+\title{Advanced Control: Exercise December 10th, 2025 -  Dynamic Linearization: Coupled Pendulums}
+\author{Class Notes - A.P.}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+
+	\section{Problem Formulation: Coupled Pendulums}
+	We consider a mechanical system composed of two pendulums coupled by a linear spring. The control objective is to manipulate the angle of the second pendulum ($\theta_2$) to track a square-wave reference trajectory that switches between two equilibrium configurations.
+	
+	However, because the system moves significantly from the equilibrium, a standard fixed LQR is insufficient. We implement an **Online Re-linearization Strategy**: the controller updates the linearized model and re-solves the Riccati equation whenever the state deviates beyond a certain threshold.
+
+	
+	\subsection{System Dynamics}
+	The system state is defined as $x = [\theta_1, \dot{\theta}_1, \theta_2, \dot{\theta}_2]^T$.
+	The non-linear equations of motion are:
+	\begin{align}
+		\ddot{\theta}_1 &= -\frac{g}{l}\sin(\theta_1) - \frac{3K}{4Ml}(\theta_1 - \theta_2) \\
+		\ddot{\theta}_2 &= -\frac{g}{l}\sin(\theta_2) + \frac{3K}{4Ml}(\theta_1 - \theta_2) + \frac{1}{Ml} u
+	\end{align}
+	where:
+	\begin{itemize}
+		\item $M=1 \, \text{kg}$: Mass of the pendulum bob.
+		\item $l=0.1 \, \text{m}$: Length of the pendulum.
+		\item $K=10 \, \text{N/m}$: Stiffness of the coupling spring.
+	\end{itemize}
+	
+	\subsection{Equilibrium Configurations}
+	The system is required to switch between two operating points, "Up" ($\theta_2 = \pi/4$) and "Down" ($\theta_2 = -\pi/4$). The corresponding equilibrium states for the first pendulum ($\bar{\theta}_1$) and the required input ($\bar{u}$) are calculated analytically:
+	
+	\textbf{1. Up Configuration ($\theta_2 = \pi/4$):}
+	\begin{align}
+		\bar{\theta}_{1,up} &= \frac{\pi}{4} + \frac{4Mg \sin(\pi/4)}{3K} \\
+		\bar{u}_{up} &= Mg \sin(\bar{\theta}_{1,up}) + \frac{3}{4}K(\bar{\theta}_{1,up} - \pi/4)
+	\end{align}
+	
+	\textbf{2. Down Configuration ($\theta_2 = -\pi/4$):}
+	\begin{align}
+		\bar{\theta}_{1,down} &= -\frac{\pi}{4} + \frac{4Mg \sin(-\pi/4)}{3K} \\
+		\bar{u}_{down} &= Mg \sin(\bar{\theta}_{1,down}) + \frac{3}{4}K(\bar{\theta}_{1,down} + \pi/4)
+	\end{align}
+	
+	\subsection{Adaptive Control Strategy (Online Re-linearization)}
+	The controller monitors the deviation of the current state $x(t)$ from the current linearization point $\bar{x}_{lin}$.
+	\begin{equation}
+		\text{If } \|x(t) - \bar{x}_{lin}\| > \text{threshold} \cdot \|\bar{x}_{lin}\|:
+	\end{equation}
+	The system performs an \textbf{online update}:
+	\begin{enumerate}
+		\item \textbf{Update Operating Point:} The current state becomes the new linearization point $\bar{x}_{lin} \leftarrow x(t)$.
+		\item \textbf{Update Jacobian:} The system matrix $F$ is re-evaluated at the new $\bar{x}_{lin}$ (updating the cosine terms).
+		\begin{equation}
+			F(\bar{x}) = \begin{bmatrix} 
+				0 & 1 & 0 & 0 \\ 
+				-\frac{g}{l}\cos(\bar{\theta}_1) - \frac{3K}{4Ml} & 0 & \frac{3K}{4Ml} & 0 \\ 
+				0 & 0 & 0 & 1 \\ 
+				\frac{3K}{4Ml} & 0 & -\frac{g}{l}\cos(\bar{\theta}_2) - \frac{3K}{4Ml} & 0 
+			\end{bmatrix}
+		\end{equation}
+		\item \textbf{Solve Riccati Equation:} The Algebraic Riccati Equation (ARE) is solved online to find the new matrix $P$.
+		\item \textbf{Update Feedforward:} The feedforward vector $b$ is re-calculated to ensure zero steady-state error for the new dynamics:
+		\[
+		b = (F - GK)^{-T} Q \tilde{x}_{target}
+		\]
+	\end{enumerate}
+	
+	The final control law applied is:
+	\begin{equation}
+		u(t) = \bar{u}_{lin} - K_{LQR} (x(t) - \bar{x}_{lin}) + R^{-1}G^T b
+	\end{equation}
+	\section{MATLAB Implementation}
+	
+	\subsection{Initialization (\texttt{pendolo\_start.m})}
+	This script defines parameters, calculates the equilibrium points (Up/Down configurations), and initializes the first linearization around zero.
+	
+	\begin{lstlisting}[caption={Initialization and Equilibrium Calculation}]
+		% Step 0: Define simulation parameters
+		T = 50;
+		tstep = 0.1;
+		
+		% Step 1: Define global parameters
+		global g M l K
+		global d xlin ulin soglia P F G R Rinv Q H L 
+		
+		M=1; K=10; l=0.1; g=9.8;
+		
+		% Initial State and Input (Linearization Point)
+		x = [0, 0, 0, 0]';
+		u = 0;
+		xlin = x;       % Current linearization state
+		ulin = u;       % Current linearization input
+		soglia = 0.05;  % Threshold for re-linearization (5%)
+		
+		% Step 2: Compute Equilibrium Points
+		% Solving static equations for Target angles (pi/4 and -pi/4)
+		th2up = pi/4;
+		th1up = th2up + (4*M*g*sin(th2up))/(3*K);
+		utildeup = M*g*sin(th1up) + (3/4)*K*th1up - (3/4)*K*th2up;
+		
+		th2down = -pi/4;
+		th1down = th2down + (4*M*g*sin(th2down))/(3*K);
+		utildedown = M*g*sin(th1down) + (3/4)*K*th1down - (3/4)*K*th2down;
+		
+		% Step 3: Define Control Parameters
+		R = 0.01;
+		Rinv = inv(R);
+		Q = diag([0, 0, 10^9, 0]); % Strong penalty on theta2 tracking
+		
+		% Step 4: Initial Linearization (around x=0)
+		F = [0 1 0 0; 
+		-(g/l)*cos(x(1))-((3*K)/(4*M*l)) 0 ((3*K)/(4*M*l)) 0; 
+		0 0 0 1;
+		((3*K)/(4*M*l)) 0 -(g/l)*cos(x(3))-((3*K)/(4*M*l)) 0];
+		G = [0; 1/(M*l); 0; 0];
+		H = [0; 0; 1; 0];
+		
+		% Initial Riccati Solution
+		P = are(F, G*Rinv*G', Q);
+		
+		% Step 5: Start Simulation
+		sim("Modello.slx");
+	\end{lstlisting}
+	
+	\subsection{Online Controller (\texttt{controller.m})}
+	This function acts as the "brain" inside the Simulink loop. It is called at every time step (or solver major step) to calculate the control input $u$.
+	
+	\begin{lstlisting}[caption={Adaptive Controller Function}]
+		function out = controller(in)
+		
+		global g M l K
+		global d xlin ulin soglia P F G R Rinv Q H L 
+		
+		% Inputs from Simulink
+		x1 = in(1); x2 = in(2); x3 = in(3); x4 = in(4); % Current State
+		x3tilde = in(5);  % Desired theta2
+		utilde = in(6);   % Feedforward equilibrium input
+		u_c = in(7);      % Current control effort (used for linearization)
+		
+		x = [x1; x2; x3; x4];
+		
+		% --- ADAPTIVE LOGIC ---
+		% Check if state has drifted too far from linearization point
+		if norm(x - xlin) > soglia * norm(xlin)
+		
+		% 1. Update Operating Point
+		xlin = x;
+		ulin = u_c;
+		
+		% 2. Re-Linearize System Dynamics (Compute Jacobian F)
+		% Terms involve cos(theta) derived from non-linear equations
+		F = [0 1 0 0; 
+		-(g/l)*cos(x(1))-((3*K)/(4*M*l)) 0 ((3*K)/(4*M*l)) 0; 
+		0 0 0 1;
+		((3*K)/(4*M*l)) 0 -(g/l)*cos(x(3))-((3*K)/(4*M*l)) 0];
+		
+		% 3. Re-Solve Algebraic Riccati Equation
+		% Note: solving ARE online is computationally expensive but precise
+		P = are(F, G*Rinv*G', Q);
+		end 
+		
+		% --- CONTROL CALCULATION ---
+		
+		% 1. Feedback Gain
+		K_gain = Rinv * G' * P;
+		
+		% 2. Feedforward Vector b (Infinite Horizon Steady State)
+		% We form the full desired state vector (assuming velocities are zero)
+		xtilde = [0; 0; x3tilde; 0]; 
+		% Solve algebraic equation for b: 0 = (F-GK)'b + Q*xtilde
+		% MATLAB implementation:
+		b = inv((F - G*K_gain)') * Q * xtilde;
+		
+		% 3. Final Control Law
+		% u = u_equilibrium - Feedback - Feedforward_Correction
+		out = ulin - K_gain * (x - xlin) + Rinv * G' * b;
+		end
+	\end{lstlisting}
+	
+	\section{Simulink Implementation}
+	
+	The Simulink model integrates the continuous non-linear dynamics while the controller is implemented via an **Interpreted MATLAB Function** block to handle the matrix re-computations.
+	
+	\subsection{Top Level View}
+	
+	\begin{itemize}
+		\item \textbf{Reference Block:} Generates the switching reference signal ($\tilde{x_{3}}$ and $\tilde{u}$).
+		\item \textbf{Controller Block:} The Interpreted MATLAB Fcn calling \texttt{controller}.
+		\item \textbf{System Block:} The non-linear plant.
+	\end{itemize}
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.9\textwidth]{Modello_outer_view.png}
+		\caption{Outer view of the adaptive control simulation.}
+		\label{fig:outer_10_12}
+	\end{figure}
+	
+	\subsection{Reference Generator}
+	
+	Generates the step reference to switch between the calculated equilibrium points `th2up` and `th2down`.
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.6\textwidth]{Modello_reference.png}
+		\caption{Reference signal generation switching between equilibria.}
+		\label{fig:ref_10_12}
+	\end{figure}
+	
+	\subsection{Controller Implementation}
+	
+	This subsystem wraps the MATLAB function. It muxes the state, reference, and current inputs into a single vector passed to \texttt{controller.m}.
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.7\textwidth]{Modello_controller.png}
+		\caption{Interface to the MATLAB controller function.}
+		\label{fig:ctrl_10_12}
+	\end{figure}
+	
+	\subsubsection{Role of the Memory Block}
+	In the implementation of the adaptive control strategy, a \textbf{Memory} block is utilized in the feedback path of the control variable $u$. Its role is crucial for two reasons:
+	\begin{enumerate}
+		\item \textbf{Breaking Algebraic Loops:} The controller function \texttt{controller.m} requires the current linearization input $u_{lin}$ to compute the new control law. In the code, this is read via the input \texttt{u\_c} (Input 7). Since $u_{lin}$ is derived from the controller's own output, connecting the output directly back to the input would create an algebraic loop (a circular dependency where the output depends on the input, which depends on the output instantaneously). The Memory block inserts a one-integration-step delay, allowing the system to use the value calculated at the \textit{previous} time step ($u_{k-1}$) as the linearization point for the \textit{current} step ($u_k$).
+		
+		\item \textbf{Storing the Linearization Point:} The adaptive algorithm updates the operating point $(x_{lin}, u_{lin})$ only when the state drifts beyond a threshold. The Memory block effectively stores the last valid control effort, ensuring that the function always has access to the most recent control value applied to the plant to use as a reference for re-linearization.
+	\end{enumerate}
+	\subsection{Non-Linear System}
+	
+	This block implements the full non-linear differential equations of the coupled pendulums using standard Simulink math blocks (Trigonometric functions, Products, Gains).
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.9\textwidth]{Modello_system.png}
+		\caption{Non-linear plant dynamics implementation.}
+		\label{fig:sys_10_12}
+	\end{figure}
+	
+\end{document}

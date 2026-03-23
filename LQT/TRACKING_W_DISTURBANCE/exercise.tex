@@ -1,0 +1,300 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{subcaption}
+\usepackage{xcolor}
+
+% Geometry settings
+\geometry{margin=1in}
+
+% Colors for code highlighting
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+% MATLAB Code Style
+\lstdefinestyle{mystyle}{
+	backgroundcolor=\color{backcolour},   
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{blue},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\footnotesize,
+	breakatwhitespace=false,         
+	breaklines=true,                 
+	captionpos=b,                    
+	keepspaces=true,                 
+	numbers=left,                    
+	numbersep=5pt,                  
+	showspaces=false,                
+	showstringspaces=false,
+	showtabs=false,                  
+	tabsize=2,
+	language=Matlab
+}
+
+\lstset{style=mystyle}
+
+\title{Advanced Control: Exercise December 16th, 2025 - Optimal Tracking with Measurable Disturbance}
+\author{Class Notes - A.P.}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\section{Problem Formulation}
+	
+	Consider a system subject to a control input $u$ and a measurable external disturbance $r$.
+	Design an optimal control law that tracks the following signal while minimizing the control effort:
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.7\linewidth]{x_tilde}
+		\caption{Reference output signal, $\tilde{x}$}
+		\label{fig:xtilde}
+	\end{figure}
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.7\linewidth]{r}
+		\caption{Disturb Signal, r}
+		\label{fig:r}
+	\end{figure}
+	
+	
+	\subsection{System Dynamics}
+	The system is defined as:
+	\begin{equation}
+		\ddot{x} = -x + 10u + 2r
+	\end{equation}
+	Defining the state vector $x = [x_1, x_2]^T$ (position and velocity), the matrices are:
+	\begin{equation}
+		F = \begin{bmatrix} 0 & 1 \\ -1 & 0 \end{bmatrix}, \quad
+		G = \begin{bmatrix} 0 \\ 10 \end{bmatrix}, \quad
+		D = \begin{bmatrix} 0 \\ 2 \end{bmatrix}, \quad
+		H = \begin{bmatrix} 1 & 0 \end{bmatrix}
+	\end{equation}
+	
+	This corresponds to the differential equations:
+	\begin{align}
+		\dot{x}_1 &= x_2 \\
+		\dot{x}_2 &= -x_1 + 10 u + 2 r
+	\end{align}
+	
+	\subsection{Objectives}
+	The goal is to design an optimal control law that tracks a reference signal $\bar{x}(t)$ while minimizing control effort, given the known disturbance profile $r(t)$. The cost function is:
+	\begin{equation}
+	J = \frac{1}{2}\int_{t_0}^\infty \left[ u^T R u + (x - \tilde{x})^T Q (x - \tilde{x}) \right] dt
+	\end{equation}.
+	
+	\subsection{Signal Profiles}
+	Based on the visual graphs in the prompt:
+	
+	\textbf{1. Reference Signal $\bar{x}(t)$:}
+	\begin{equation}
+		\bar{x}(t) = 
+		\begin{cases} 
+			5-t & 0 \le t \le 5 \quad (\text{Ramp to 5}) \\
+			0 & 5 < t \le \infty \quad (\text{Ramp down to 0})
+		\end{cases}
+	\end{equation}
+	
+	\textbf{2. Disturbance Signal $d(t)$:}
+	\begin{equation}
+		d(t) = 
+		\begin{cases} 
+			5 & 0 \le t \le 3 \\
+			-10 & 3 < t \le 7 \\
+			3 & 7 < t \le \infty 
+		\end{cases}
+	\end{equation}
+	
+	\subsection{Hamiltonian Analysis}
+	Let us write the Hamiltonian function:
+	\begin{equation}
+		H = \frac{1}{2}(x - \bar{x})^T Q (x - \bar{x}) + \frac{1}{2}u^T R u + \lambda^T (Fx + Gu + Dr)
+	\end{equation}
+	The adjoint equation is:
+	\begin{equation}
+		-\dot{\lambda} = H_x = Q(x - \bar{x}) + F^T \lambda \implies \dot{\lambda} = -F^T \lambda - Q(x - \bar{x})
+	\end{equation}
+	The optimality condition is:
+	\begin{equation}
+		H_u = Ru + G^T \lambda = 0 \implies u^* = -R^{-1} G^T \lambda
+	\end{equation}
+	
+	We assume a solution of the form:
+	\begin{equation}
+		\lambda(t) = P(t) x(t) + b(t)
+	\end{equation}
+	Differentiating with respect to time:
+	\begin{equation}
+		\dot{\lambda} = \dot{P}x + P\dot{x} + \dot{b} = \dot{P}x + P(Fx + Gu + Dr) + \dot{b}
+	\end{equation}
+	Substituting the optimal control $u^* = -R^{-1}G^T(Px + b)$:
+	\begin{equation}
+		\dot{\lambda} = \dot{P}x + PFx - PG R^{-1} G^T P x - PG R^{-1} G^T b + PDr + \dot{b}
+	\end{equation}
+	
+	\subsection{Differential Equations}
+	Comparing this expression with the adjoint equation $\dot{\lambda} = -F^T(Px+b) - Qx + Q\bar{x}$, we separate terms dependent on $x$ and terms independent of $x$ (feedforward/disturbance).
+	
+	\subsubsection{1. Riccati Equation (Feedback)}
+	Grouping the $x$ terms:
+	\begin{equation}
+		-\dot{P} = PF + F^T P - P G R^{-1} G^T P + Q
+	\end{equation}
+	Boundary condition: $P(T) = 0$ (since no terminal cost is specified in prompt).
+	
+	\subsubsection{2. Auxiliary Vector Equation (Feedforward)}
+	Grouping the remaining terms:
+	\begin{equation}
+		\dot{b} - PG R^{-1} G^T b + PDr = -F^T b + Q\bar{x}
+	\end{equation}
+	Rearranging to find the differential equation for $b$:
+	\begin{equation}
+		-\dot{b} = (F - G R^{-1} G^T P)^T b + \underbrace{PDr}_{\text{Disturbance}} - \underbrace{Q\bar{x}}_{\text{Reference}}
+	\end{equation}
+
+	
+	\subsection{Optimal Control Law}
+	The final control law is:
+	\begin{equation}
+		u^*(t) = \underbrace{-R^{-1} G^T P(t) x(t)}_{\text{Feedback}} \underbrace{- R^{-1} G^T b(t)}_{\text{Feedforward}}
+	\end{equation}
+	The feedforward term $b(t)$ now contains information about both the desired trajectory $\bar{x}$ and the disturbance $r$.
+	
+\section{MATLAB Implementation}
+
+The MATLAB script initializes the parameters for the second-order system and computes the steady-state feedback/feedforward gains.
+
+\begin{lstlisting}[caption={Tracking Problem Setup (tracking\_16\_12\_setup.m)}]
+	clear all; close all;
+	
+	%% 1. Simulation Parameters
+	T = 50;
+	tstep = 0.001;
+	n = 0:tstep:T;
+	
+	%% 2. Plant Definition
+	% Second-order dynamics:
+	% dx1 = x2
+	% dx2 = -x1 + 10u + 2r
+	F = [0 1; -1 0]; 
+	G = [0; 10];
+	D = [0; 2];     % Disturbance enters on the acceleration channel
+	H = [1; 0];     % Output is position x1
+	
+	% Tracking selection matrix
+	L = H * inv(H'*H);
+	
+	%% 3. Initial Conditions
+	x_pos = 0;
+	x_vel = 0;
+	
+	%% 4. Optimal Control Weights
+	R = 0.1;  
+	Rinv = inv(R);
+	
+	% Weighting Matrix Q
+	% Heavy penalty (10^9) on position error (x1), small penalty (1) on velocity (x2)
+	Q = diag([10^9, 1]); 
+	
+	%% 5. Algebraic Riccati Equation (Steady State)
+	% Solves for P to stabilize the system
+	P = are(F, G*Rinv*G', Q);
+	
+	%% 6. Simulation
+	SimOut = sim("tracking_16_12_model.slx");
+	
+	% Plot Results
+	figure
+	plot(SimOut.ref.time, SimOut.ref.signals.values, 'LineWidth', 1.3)
+	hold on
+	plot(SimOut.x.time, SimOut.x.signals.values, 'LineWidth', 1.2)
+	grid on;
+	legend('Reference', 'Position');
+\end{lstlisting}
+
+\section{Simulink Implementation}
+
+The Simulink model \texttt{tracking\_16\_12\_model.slx} implements the dynamic equations derived in the theoretical section.
+
+\subsection{Top-Level Architecture}
+The top-level view shows the data flow: the Signal Editors provide inputs to the **b-Equation** block (which calculates the feedforward term) and the **System** block. The **Control** block closes the loop using the state $x$ and the feedforward vector $b$.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.9\textwidth]{tracking_16_12_model_outer_view.png}
+	\caption{Top-level view of the tracking control scheme.}
+	\label{fig:top_level_16_12}
+\end{figure}
+
+
+\subsection{Feedforward Vector Generator (b-Equation)}
+This block computes the auxiliary vector $b(t)$. In a full finite-horizon solution, this equation $-\dot{b} = (F - GR^{-1}G^TP)^T b + PDr - Q\bar{x}$ is typically integrated backward.
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.8\textwidth]{tracking_16_12_model_b_equation.png}
+	\caption{Calculation of the feedforward vector $b(t)$.}
+\end{figure}
+
+\subsubsection{Signal Generation}
+The reference trajectory $\bar{x}(t)$ and the disturbance profile $r(t)$ are created using **Signal Editor** blocks, allowing for the specific piecewise linear definitions required by the exercise.
+
+\begin{figure}[H]
+	\centering
+	\begin{subfigure}[b]{0.9\textwidth}
+		\includegraphics[width=\textwidth]{reference_signal_editor.png}
+		\caption{Reference Signal $\bar{x}(t)$}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.9\textwidth}
+		\includegraphics[width=\textwidth]{disturb_signal_editor.png}
+		\caption{Disturbance Signal $r(t)$}
+	\end{subfigure}
+	\caption{Signal profiles defined in Simulink.}
+\end{figure}
+
+\subsection{Controller}
+The controller implements the optimal control law $u^* = \tilde{u} -R^{-1}G^T P x - R^{-1}G^T b$.
+\begin{itemize}
+	\item \textbf{Feedback:} The upper branch computes $-K x$ where $K = R^{-1}G^T P$.
+	\item \textbf{Feedforward:} The lower branch injects the tracking/disturbance compensation term $-R^{-1}G^T b$.
+\end{itemize}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.7\textwidth]{tracking_16_12_model_control.png}
+	\caption{Control law implementation.}
+\end{figure}
+
+\subsubsection{Equation for $\tilde{u}$}
+This block implements computes $\tilde{u} = \frac{\tilde{x} - 2r}{10}$, which is obtained by setting $\ddot{x} = 0$ and $ x = \tilde{x}$ in the system equations in Section 1.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.7\textwidth]{u_tilde.png}
+	\caption{Implementation of the plant dynamics.}
+\end{figure}
+
+
+\subsection{System Dynamics}
+This block implements the scalar differential equation $\ddot{x} = -\dot{x} + 10u + 2r$. It sums the control input (amplified by $G=10$), the disturbance (amplified by $D=2$), and the internal dynamics ($-x$), then integrates the result.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.7\textwidth]{tracking_16_12_model_system.png}
+	\caption{Implementation of the plant dynamics.}
+\end{figure}
+
+
+
+	
+\end{document}
